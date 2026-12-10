@@ -11,7 +11,9 @@ const MSG_TELEFONO = 'Numero di telefono non valido. Scrivilo in formato interna
 
 /** Telefono → formato internazionale senza spazi (+393331234567). Vuoto = nessun telefono (valido). Senza prefisso si assume +39. */
 export function validaTelefono(grezzo: string | null | undefined): Esito {
-  const t = (grezzo ?? '').trim();
+  // Un numero copiato da WhatsApp o dalla rubrica del telefono porta con sé caratteri invisibili (segni di direzione
+  // U+202A/U+202C/U+200E, spazi non separabili) e trattini "tipografici": si tolgono prima del controllo (10/12/2026).
+  const t = (grezzo ?? '').replace(/[​-‏‪-‮⁠-⁩﻿]/g, '').replace(/[‐-―−]/g, '-').trim();
   if (!t) return { ok: true, valore: null };
   let s = t.replace(/[\s.\-()/]/g, '');
   if (/[^\d+]/.test(s) || (s.includes('+') && !s.startsWith('+')) || (s.match(/\+/g) ?? []).length > 1) return { ok: false, errore: MSG_TELEFONO };

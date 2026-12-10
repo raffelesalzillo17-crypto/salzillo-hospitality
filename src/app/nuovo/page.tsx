@@ -7,7 +7,6 @@ import { Documenti } from './componenti/documenti';
 import { AlloggiatiWebBox, CalendariBox, SinfoniaBox } from './componenti/integrazioni';
 import { DettaglioPrenotazione, FormPrenotazione } from './componenti/prenotazione';
 import { FormPreventivo } from './componenti/preventivo';
-import { RigaPulizia } from './componenti/pulizie';
 import { PromemoriaBox } from './componenti/promemoria';
 import { CANALI_SCELTA } from '@/lib/canali';
 import { MigrazioneNoTax } from './componenti/migrazioneNoTax';
@@ -23,8 +22,8 @@ import { SezioneSpese } from './componenti/spese';
 import { SezioneScadenze } from './componenti/scadenze';
 import { RiepilogoDashboard, CosaManca, SezioneOggi } from './componenti/dashboard';
 import { CSS } from './stili';
-import type { Campo, Dati, Prenotazione, Pulizia, Scadenza } from './tipi';
-import { CANALE_COLOR, TAB_LABEL, TAB_URL, api, dataIt, eur, scaricaTabella } from './utilita';
+import type { Campo, Dati, Prenotazione } from './tipi';
+import { CANALE_COLOR, TAB_LABEL, TAB_URL, api, dataIt, eur, notti, nottiTesto, scaricaTabella } from './utilita';
 
 
 /* Gestionale Salzillo Hospitality. Il database è la fonte ufficiale dei dati (punto 16, 23/11/2026); i fogli Google sono
@@ -61,12 +60,6 @@ function azioniArrivo(p: Prenotazione, ctx: { puoModificare: boolean; onPagament
   );
 }
 
-function arrivoPulizia(pu: Pulizia, pren: Prenotazione[]) {
-  if (!pu.prossimoCheckin) return null;
-  const p = pren.find((x) => x.alloggio === pu.alloggio && x.checkin === pu.prossimoCheckin);
-  return { ospite: p?.ospite ?? '', quando: pu.prossimoCheckin };
-}
-
 function ScheletroApp({ messaggio }: { messaggio?: string }) {
   return (
     <div className="wrap" aria-busy="true">
@@ -80,7 +73,7 @@ function ScheletroApp({ messaggio }: { messaggio?: string }) {
         <div className="skel" />
         <div className="skel" />
         <div className="skel" />
-        <p className="empty">{messaggio || 'Carico arrivi, partenze e pulizie di oggi…'}</p>
+        <p className="empty">{messaggio || 'Carico arrivi e partenze di oggi…'}</p>
       </section>
     </div>
   );
@@ -91,7 +84,7 @@ export default function Nuovo() {
   const [authChecked, setAuthChecked] = useState(false);
   const [dati, setDati] = useState<Dati | null>(null);
   const [errore, setErrore] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'calendario' | 'prenotazioni' | 'ospiti' | 'documenti' | 'immobili' | 'spese' | 'scadenze' | 'pulizie' | 'promemoria' | 'alloggiati' | 'rendiconti' | 'link' | 'guida' | 'registro' | 'adempimenti' | 'documentiospiti'>('dashboard');
+  const [tab, setTab] = useState<'dashboard' | 'calendario' | 'prenotazioni' | 'ospiti' | 'documenti' | 'immobili' | 'spese' | 'scadenze' | 'persone' | 'promemoria' | 'alloggiati' | 'rendiconti' | 'link' | 'guida' | 'registro' | 'adempimenti' | 'documentiospiti'>('dashboard');
   const [prenSel, setPrenSel] = useState<Prenotazione | null>(null);
   const [prenSelAzione, setPrenSelAzione] = useState<'pagamento' | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -214,8 +207,8 @@ export default function Nuovo() {
     const d = await (await fetch('/api/nuovo/dati')).json();
     if (d.ok) {
       setDati(d); setSess(d.sessione);
-      // L'addetto pulizie vede solo le pulizie: parte da lì (punto 5, 23/11/2026).
-      if (d.sessione?.ruolo === 'Pulizie') setTab((t) => (t === 'pulizie' || t === 'guida' ? t : 'pulizie'));
+      // Dal 10/12/2026 le pulizie non si tracciano più: un vecchio "Addetto pulizie" vede solo la Guida.
+      if (d.sessione?.ruolo === 'Pulizie') setTab('guida');
     } else setErrore(d.error || 'Errore');
   }
 
@@ -306,7 +299,8 @@ export default function Nuovo() {
           .filter((t) => t !== 'documentiospiti' || sess.ruolo === 'Titolare' || (sess.ruolo === 'Collaboratore' && sess.vedeFinanziario))
           .filter((t) => t !== 'adempimenti' || sess.ruolo === 'Titolare')
           .filter((t) => t !== 'registro' || sess.ruolo === 'Titolare')
-          .filter((t) => sess.ruolo !== 'Pulizie' || t === 'pulizie' || t === 'guida')
+          .filter((t) => t !== 'persone' || sess.ruolo === 'Titolare')
+          .filter((t) => sess.ruolo !== 'Pulizie' || t === 'guida')
           .filter((t) => t !== 'promemoria' || !!dati.promemoria)
           .map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
@@ -318,8 +312,8 @@ export default function Nuovo() {
         aperto={drawerAperto} onChiudi={() => setDrawerAperto(false)} tab={tab} nome={sess.nome}
         visibili={TAB_URL.filter((t) => t !== 'alloggiati' || sess.ruolo === 'Titolare')
           .filter((t) => t !== 'documentiospiti' || sess.ruolo === 'Titolare' || (sess.ruolo === 'Collaboratore' && sess.vedeFinanziario))
-          .filter((t) => t !== 'adempimenti' && t !== 'registro' || sess.ruolo === 'Titolare')
-          .filter((t) => sess.ruolo !== 'Pulizie' || t === 'pulizie' || t === 'guida')
+          .filter((t) => t !== 'adempimenti' && t !== 'registro' && t !== 'persone' || sess.ruolo === 'Titolare')
+          .filter((t) => sess.ruolo !== 'Pulizie' || t === 'guida')
           .filter((t) => t !== 'promemoria' || !!dati.promemoria)}
         etichetta={(t) => TAB_LABEL[t] ?? t[0].toUpperCase() + t.slice(1)}
         onScegli={(t) => { setTab(t as typeof tab); setDrawerAperto(false); window.scrollTo(0, 0); }}
@@ -338,10 +332,8 @@ export default function Nuovo() {
           oggi={oggi}
           arrivi={arrivi.filter((p) => p.checkin === oggi)}
           partenze={partenze.filter((p) => p.checkout === oggi)}
-          pulizie={(dati.pulizie ?? []).filter((pu) => pu.data === oggi)}
           puoModificare={sess.puoModificare}
           onApri={setPrenSel}
-          onVaiPulizie={() => { setTab('pulizie'); window.scrollTo(0, 0); }}
           azioniArrivo={(p) => azioniArrivo(p, { puoModificare: sess.puoModificare, onPagamento: () => { setPrenSel(p); setPrenSelAzione('pagamento'); }, onConferma: async () => { await api('conferma-checkin-prenotazione', { id: p.id }); await carica(); } })}
         />
         <div className="grid">
@@ -353,6 +345,7 @@ export default function Nuovo() {
                   ? <span className="chip-oggi">OGGI</span>
                   : <b>{dataIt(p.checkin)}</b>}
                 <span>{p.ospite}</span>
+                <small>{nottiTesto(notti(p.checkin, p.checkout))}</small>
                 <span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.alloggio}</span>
                 <ChipRegime p={p} />
                 {sess.puoModificare && (
@@ -371,6 +364,7 @@ export default function Nuovo() {
                   ? <span className="chip-oggi">OGGI</span>
                   : <b>{dataIt(p.checkout)}</b>}
                 <span>{p.ospite}</span>
+                <small>{nottiTesto(notti(p.checkin, p.checkout))}</small>
                 <span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.alloggio}</span>
                 <ChipRegime p={p} />
               </div>
@@ -383,7 +377,7 @@ export default function Nuovo() {
               <div key={p.id} className="row" onClick={() => setPrenSel(p)}>
                 <span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.alloggio}</span>
                 <ChipRegime p={p} />
-                <span>{p.ospite}</span> <small>fino al {dataIt(p.checkout)}</small>
+                <span>{p.ospite}</span> <small>fino al {dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))}</small>
               </div>
             ))}
           </div>
@@ -470,10 +464,9 @@ export default function Nuovo() {
               {(['xlsx', 'csv'] as const).map((fmt) => (
                 <button key={fmt} className="mini" disabled={lista.length === 0} onClick={() => {
                   const conSoldi = sess.vedeFinanziario;
-                  const notti = (p: typeof lista[number]) => Math.max(0, Math.round((Date.parse(p.checkout) - Date.parse(p.checkin)) / 864e5));
-                  const intest = ['Check-in', 'Check-out', 'Notti', 'Ospite', 'Alloggio', 'Canale', 'Regime fiscale', 'Ospiti', 'Stato', ...(conSoldi ? ['Lordo', 'Utile', 'Incassato', 'Da incassare'] : [])];
+                                    const intest = ['Check-in', 'Check-out', 'Notti', 'Ospite', 'Alloggio', 'Canale', 'Regime fiscale', 'Ospiti', 'Stato', ...(conSoldi ? ['Lordo', 'Utile', 'Incassato', 'Da incassare'] : [])];
                   const incassato = (p: typeof lista[number]) => p.pagamenti.reduce((s, x) => s + (x.tipo === 'Rimborso' ? -x.importo : x.importo), 0);
-                  const righe: (string | number | null)[][] = lista.map((p) => [p.checkin, p.checkout, notti(p), p.ospite, p.alloggio, p.canale, p.regimePrenotazione ?? 'Ordinario', p.numeroOspiti, p.stato,
+                  const righe: (string | number | null)[][] = lista.map((p) => [p.checkin, p.checkout, notti(p.checkin, p.checkout), p.ospite, p.alloggio, p.canale, p.regimePrenotazione ?? 'Ordinario', p.numeroOspiti, p.stato,
                     ...(conSoldi ? [p.lordo, p.utile, incassato(p), Math.max(0, p.lordo - incassato(p))] : [])]);
                   if (conSoldi) righe.push(['Totale (' + lista.length + ')', '', '', '', '', '', '', '', '', somma.lordo, somma.utile, '', '']);
                   scaricaTabella('prenotazioni', fmt, intest, righe).catch((e) => alert(e instanceof Error ? e.message : String(e)));
@@ -483,19 +476,19 @@ export default function Nuovo() {
             </div>
             <div className="tablescroll">
               <table className="tbl full pren">
-                <thead><tr><th>Check-in</th><th>Check-out</th><th>Ospite</th><th>Alloggio</th><th>Canale</th><th className="num">Lordo</th><th className="num">Utile</th><th>Stato</th></tr></thead>
+                <thead><tr><th>Check-in</th><th>Check-out</th><th className="num">Notti</th><th>Ospite</th><th>Alloggio</th><th>Canale</th><th className="num">Lordo</th><th className="num">Utile</th><th>Stato</th></tr></thead>
                 <tbody>
                   {lista.map((p) => (
                     <tr key={p.id} onClick={() => setPrenSel(p)}>
-                      <td>{dataIt(p.checkin)}</td><td>{dataIt(p.checkout)}</td><td>{p.ospite}{p.regimePrenotazione && p.regimePrenotazione !== 'Ordinario' ? <div><ChipRegime p={p} /></div> : null}</td><td>{p.alloggio}</td>
+                      <td>{dataIt(p.checkin)}</td><td>{dataIt(p.checkout)}</td><td className="num">{notti(p.checkin, p.checkout)}</td><td>{p.ospite}{p.regimePrenotazione && p.regimePrenotazione !== 'Ordinario' ? <div><ChipRegime p={p} /></div> : null}</td><td>{p.alloggio}</td>
                       <td><span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.canale}</span></td>
                       <td className="num">{eur(p.lordo)}</td><td className="num strong">{eur(p.utile)}</td>
                       <td><span>{p.stato === 'Attiva' ? '✅' : p.stato === 'In attesa di conferma' ? '⏳' : '❌'} <small>{p.stato}</small></span></td>
                     </tr>
                   ))}
-                  {lista.length === 0 && <tr><td colSpan={8} className="empty">Nessuna prenotazione con questi filtri.</td></tr>}
+                  {lista.length === 0 && <tr><td colSpan={9} className="empty">Nessuna prenotazione con questi filtri.</td></tr>}
                   {lista.length > 0 && (
-                    <tr className="tot"><td colSpan={5}>Totale ({lista.length})</td>
+                    <tr className="tot"><td colSpan={6}>Totale ({lista.length})</td>
                       <td className="num">{eur(somma.lordo)}</td><td className="num strong">{eur(somma.utile)}</td><td></td></tr>
                   )}
                 </tbody>
@@ -581,7 +574,6 @@ export default function Nuovo() {
                       { k: 'trasmetteAlloggiati', label: 'Trasmette ad Alloggiati Web', tipo: 'checkbox' },
                       { k: 'trasmetteRegione', label: 'Trasmette al portale regionale', tipo: 'checkbox' },
                       { k: 'impostaSoggiornoComune', label: 'Tassa di soggiorno — comune' },
-                      { k: 'checklistPulizie', label: 'Checklist pulizie (una voce per riga; vuoto = biancheria, cortesia, rifornimenti)', tipo: 'textarea' },
                       { k: 'impostaSoggiornoImporto', label: 'Tassa di soggiorno — € per persona a notte', tipo: 'number' },
                     ], iniziali: {
                       nome: a.nome, regimeFiscale: a.regime_fiscale, costoPulizia: a.costo_pulizia, attivo: a.attivo,
@@ -625,60 +617,7 @@ export default function Nuovo() {
 
       {tab === 'scadenze' && <SezioneScadenze dati={dati} sess={sess} oggi={oggi} setModale={setModale} onCambiato={carica} />}
 
-      {tab === 'pulizie' && (() => {
-        const tutte = dati.pulizie ?? [];
-        const operatori = dati.operatoriPulizie ?? [];
-        const puoGestire = sess.ruolo !== 'Proprietario';
-        // Una pulizia è "da fare" solo dal giorno del check-out (punto 9, 23/11/2026): quelle future si vedono ma non si possono segnare
-        const daFareTutte = tutte.filter((pu) => !pu.confermataIl).sort((a, b) => a.data.localeCompare(b.data));
-        const daFare = daFareTutte.filter((pu) => pu.data <= oggi);
-        const inArrivo = daFareTutte.filter((pu) => pu.data > oggi);
-        const fatte = tutte.filter((pu) => pu.confermataIl).slice(0, 20);
-        return (
-          <>
-          <div className="card">
-            <div className="cardhead">
-              <h2>Pulizie <small>({daFare.length} da fare{inArrivo.length ? `, ${inArrivo.length} in arrivo` : ''})</small></h2>
-              {puoGestire && <button className="add" onClick={() => setModale({
-                titolo: 'Pulizia extra', azione: 'crea-pulizia',
-                iniziali: { alloggioId: dati.alloggi.find((a) => a.attivo)?.id },
-                campi: [
-                  { k: 'alloggioId', label: 'Alloggio', tipo: 'select', req: true, opzioni: dati.alloggi.filter((a) => a.attivo).map((a) => ({ v: a.id, t: a.nome })) },
-                  { k: 'data', label: 'Data', tipo: 'date', req: true },
-                  { k: 'note', label: 'Note (facoltativa)' },
-                  { k: 'pagata', label: 'Richiesta a pagamento dall’ospite', tipo: 'checkbox' },
-                  { k: 'importo', label: 'Importo € (se a pagamento)', tipo: 'number' },
-                ],
-              })}>＋ Pulizia extra</button>}
-            </div>
-            <p className="sub solo-desktop">Quelle di check-out si aggiungono da sole quando registri una prenotazione. Usa &quot;Pulizia extra&quot; solo per richieste in più durante il soggiorno (a pagamento) o pulizie fuori da un soggiorno.</p>
-            <details className="aiuto solo-mobile">
-              <summary>ⓘ Come funzionano le pulizie</summary>
-              <p className="sub">Quelle di check-out si aggiungono da sole quando registri una prenotazione. Usa &quot;Pulizia extra&quot; solo per richieste in più durante il soggiorno (a pagamento) o pulizie fuori da un soggiorno.</p>
-            </details>
-            {daFare.length === 0 ? <p className="empty">Nessuna pulizia da fare oggi.</p> : daFare.map((pu) => (
-              <RigaPulizia key={pu.id} pu={pu} operatori={operatori} oggi={oggi} puoGestire={puoGestire} ruolo={sess.ruolo} onCambiato={carica} arrivo={arrivoPulizia(pu, attive)} />
-            ))}
-            {inArrivo.length > 0 && <>
-              <h3 style={{ marginTop: 16 }}><span>In arrivo <small>(si fanno dal giorno del check-out)</small></span></h3>
-              {inArrivo.map((pu) => <RigaPulizia key={pu.id} pu={pu} operatori={operatori} oggi={oggi} puoGestire={puoGestire} ruolo={sess.ruolo} onCambiato={carica} arrivo={arrivoPulizia(pu, attive)} />)}
-            </>}
-            <h3 style={{ marginTop: 16 }}><span>Fatte di recente</span></h3>
-            {fatte.length === 0 ? <p className="empty">Nessuna pulizia ancora confermata.</p> : fatte.map((pu) => (
-              <div key={pu.id} className="docrow">
-                <span className="pill pill-Accettato">{dataIt(pu.data)}</span>
-                <b>{pu.alloggio}</b>
-                <span className="empty">{pu.addettoNome ? `fatta da ${pu.addettoNome}` : 'fatta'} il {new Date(pu.confermataIl!).toLocaleDateString('it-IT')}</span>
-                {pu.confermataIl && pu.confermataIl.slice(0, 10) < pu.data && <span className="chip" style={{ background: '#FFB23822', color: '#C97A16' }} title="Segnata fatta prima del giorno del check-out">fatta in anticipo</span>}
-                {pu.pagata && <span className="chip" style={{ background: '#1FAA6E22', color: '#1FAA6E' }}>pagata{pu.importo ? ` · ${eur(Number(pu.importo))}` : ''}</span>}
-                {pu.note && <span className="empty" style={{ flexBasis: '100%' }}>{pu.note}</span>}
-              </div>
-            ))}
-          </div>
-          {sess.ruolo === 'Titolare' && <CollaboratoriBox utenti={dati.utenti ?? []} anagrafica={dati.anagrafica} permessi={dati.permessi ?? []} onCambiato={carica} />}
-          </>
-        );
-      })()}
+      {tab === 'persone' && sess.ruolo === 'Titolare' && <CollaboratoriBox utenti={dati.utenti ?? []} anagrafica={dati.anagrafica} permessi={dati.permessi ?? []} onCambiato={carica} />}
 
       {tab === 'alloggiati' && sess.ruolo === 'Titolare' && (
         <AlloggiatiWebBox schedine={dati.schedineAlloggiati ?? []} daVerificare={dati.schedineDaVerificare ?? []} inviate={dati.inviiAlloggiati ?? []} onCambiato={carica} />

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { CANALI_SCELTA, canaleConIncasso } from '@/lib/canali';
 import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
-import { SCH_VUOTA, api, dataIt, eur, neg, normAll, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
+import { SCH_VUOTA, api, dataIt, eur, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
 
 /** "120,50" e "120.50" sono lo stesso importo: la tastiera italiana mette la virgola. */
 function leggiImporto(testo: string): number {
@@ -286,7 +286,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
 
         {!modifica ? (
           <>
-            <p className="sub">{dataIt(p.checkin)} → {dataIt(p.checkout)} · {p.canale} · {p.stato}</p>
+            <p className="sub">{dataIt(p.checkin)} → {dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))} · {p.canale} · {p.stato}</p>
             {p.telefono && <p>📞 {p.telefono}</p>}
             <table className="tbl"><tbody>
               <tr><td>Lordo</td><td className="num">{eur(p.lordo)}</td></tr>
@@ -356,7 +356,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
                   const msg = [
                     `${saluto} ${primo}, sono Raffaele di Salzillo Hospitality.`,
                     `Ecco la conferma della tua prenotazione per ${p.alloggio}:`,
-                    `Check-in ${dataIt(p.checkin)} · Check-out ${dataIt(p.checkout)}`,
+                    `Check-in ${dataIt(p.checkin)} · Check-out ${dataIt(p.checkout)} (${nottiTesto(notti(p.checkin, p.checkout))})`,
                     ...(conTotale ? [`Totale concordato: ${eur(p.lordo)}`] : []),
                     `Qui il PDF con tutti i dettagli: ${pdfUrl}`,
                     `Per qualsiasi dubbio scrivimi pure qui.`,
@@ -398,7 +398,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
               <div className="conferma-canc" role="dialog" aria-labelledby="titolo-cancella">
                 <b id="titolo-cancella">{confermaCanc.conPenale ? 'Cancellare con penale?' : 'Cancellare la prenotazione?'}</b>
                 <p>{p.ospite}</p>
-                <p>{dataIt(p.checkin)} → {dataIt(p.checkout)} · {p.alloggio}</p>
+                <p>{dataIt(p.checkin)} → {dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))} · {p.alloggio}</p>
                 <p>Importo {eur(p.lordo)}</p>
                 <p className="sub">{confermaCanc.conPenale ? 'Le date tornano libere e la penale conta come incasso.' : 'Resta nella lista come cancellata e le date tornano libere.'}</p>
                 {confermaCanc.conPenale && (
@@ -418,6 +418,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
             <label>Alloggio<select value={f.alloggioId} onChange={(e) => setF({ ...f, alloggioId: e.target.value })}>{alloggi.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
             <label>Check-in<input type="date" value={f.checkin} onChange={(e) => setF({ ...f, checkin: e.target.value })} /></label>
             <label>Check-out<input type="date" value={f.checkout} onChange={(e) => setF({ ...f, checkout: e.target.value })} /></label>
+            {notti(f.checkin, f.checkout) > 0 && <p className="sub">= {nottiTesto(notti(f.checkin, f.checkout))}</p>}
             <label>Ospiti<input type="number" min="1" value={f.numeroOspiti} onChange={(e) => setF({ ...f, numeroOspiti: e.target.value })} /></label>
             <label>Canale<select value={f.canale} onChange={(e) => setF({ ...f, canale: e.target.value })}>{(f.canale === 'No Tax' ? [...CANALI_SCELTA, 'No Tax'] : CANALI_SCELTA).map((c) => <option key={c}>{c}</option>)}</select></label>
             <label>Regime fiscale<select value={f.regime} onChange={(e) => setF({ ...f, regime: e.target.value })}>{REGIMI_PRENOTAZIONE.map((r) => <option key={r}>{r}</option>)}</select></label>
@@ -530,6 +531,7 @@ export function FormPrenotazione({ alloggi, ospiti, onClose, onSalvato }: {
           </>}
           <label>Check-in<input type="date" value={f.checkin} onChange={(e) => setF({ ...f, checkin: e.target.value })} /></label>
           <label>Check-out<input type="date" value={f.checkout} onChange={(e) => setF({ ...f, checkout: e.target.value })} /></label>
+          {notti(f.checkin, f.checkout) > 0 && <p className="sub">= {nottiTesto(notti(f.checkin, f.checkout))}</p>}
           <label>Persone<input type="number" min="1" value={f.numeroOspiti} onChange={(e) => setF({ ...f, numeroOspiti: e.target.value })} /></label>
           </>}
           {(!compatto || passo === 2) && <>

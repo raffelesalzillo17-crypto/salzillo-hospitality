@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getDb } from '@/lib/db';
-import { attivitaPianificate, prenotazioni, pulizie, scadenze } from '@/lib/db/schema';
+import { attivitaPianificate, prenotazioni, scadenze } from '@/lib/db/schema';
 import { aggiungiGiorni, dataRoma, fineGiornoRoma } from '@/lib/regole';
 import { avvisaUnaVolta } from '@/lib/push';
 
@@ -24,21 +24,20 @@ export async function GET(req: NextRequest) {
     if (req.nextUrl.searchParams.get('forza') !== '1' && (oraRoma < 7 || oraRoma > 8)) return NextResponse.json({ ok: true, saltato: 'fuori orario' });
 
     const conta = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
-    const [arrivi, partenze, puliz, promemoria, scad] = await Promise.all([
+    const [arrivi, partenze, promemoria, scad] = await Promise.all([
       conta(db.select({ n: sql<number>`count(*)::int` }).from(prenotazioni).where(and(eq(prenotazioni.stato, 'Attiva'), eq(prenotazioni.checkin, oggi)))),
       conta(db.select({ n: sql<number>`count(*)::int` }).from(prenotazioni).where(and(eq(prenotazioni.stato, 'Attiva'), eq(prenotazioni.checkout, oggi)))),
-      conta(db.select({ n: sql<number>`count(*)::int` }).from(pulizie).where(and(eq(pulizie.data, oggi), isNull(pulizie.confermata_il)))),
       conta(db.select({ n: sql<number>`count(*)::int` }).from(attivitaPianificate).where(and(inArray(attivitaPianificate.stato, ['Da fare', 'Notificata']), lte(attivitaPianificate.scadenza, fineGiornoRoma(oggi))))),
       conta(db.select({ n: sql<number>`count(*)::int` }).from(scadenze).where(and(eq(scadenze.stato, 'Aperta'), lte(scadenze.data_scadenza, aggiungiGiorni(oggi, 7))))),
     ]);
     const pezzi = [
       arrivi && plurale(arrivi, 'arrivo', 'arrivi'), partenze && plurale(partenze, 'partenza', 'partenze'),
-      puliz && plurale(puliz, 'pulizia', 'pulizie'), promemoria && plurale(promemoria, 'messaggio da mandare', 'messaggi da mandare'),
+      promemoria && plurale(promemoria, 'messaggio da mandare', 'messaggi da mandare'),
       scad && plurale(scad, 'scadenza vicina', 'scadenze vicine'),
     ].filter(Boolean) as string[];
     if (!pezzi.length) return NextResponse.json({ ok: true, inviata: false, motivo: 'niente da segnalare' });
     const inviata = await avvisaUnaVolta(`mattina:${oggi}`, { titolo: 'Oggi', testo: pezzi.join(' · '), url: '/nuovo', tag: 'mattina' });
-    return NextResponse.json({ ok: true, inviata, arrivi, partenze, pulizie: puliz, promemoria, scadenze: scad });
+    return NextResponse.json({ ok: true, inviata, arrivi, partenze, promemoria, scadenze: scad });
   } catch (err) {
     console.error('[push-mattina] ERRORE:', err instanceof Error ? err.message : err);
     return NextResponse.json({ ok: false, error: 'Riepilogo non riuscito' }, { status: 500 });

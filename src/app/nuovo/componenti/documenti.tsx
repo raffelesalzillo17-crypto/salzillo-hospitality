@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { DocumentoCaricato, Ospite, Preventivo, Richiesta } from '../tipi';
-import { api, dataIt, eur } from '../utilita';
+import { api, dataIt, eur, notti, nottiTesto } from '../utilita';
 
 // ── Documenti / Preventivi ─────────────────────────────────────────────────
 export function Documenti({ sezione = 'preventivi', preventivi, documenti, richieste, ospiti, puoModificare, ruoloTitolare, onCambiato, onNuovoPreventivo }: {
@@ -142,7 +142,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
           {richieste.map((r) => (
             <div key={r.id} className="docrow">
               <b>{r.nome}</b>
-              <span>{r.alloggio} · {dataIt(r.checkin)}→{dataIt(r.checkout)} · {r.numeroOspiti} ospiti · {r.telefono}</span>
+              <span>{r.alloggio} · {dataIt(r.checkin)}→{dataIt(r.checkout)} · {nottiTesto(notti(r.checkin, r.checkout))} · {r.numeroOspiti} ospiti · {r.telefono}</span>
               {r.note && <small className="empty">{r.note}</small>}
               <span className="azioni">
                 <input
@@ -180,7 +180,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
                   <b>{p.codice}</b>
                   {(p.versione ?? 1) > 1 && <span className="chip" style={{ background: '#8C7BD822', color: '#8C7BD8' }}>versione {p.versione}</span>}
                   {p.stato === 'Accettato' && <span className="chip" style={{ background: '#1FAA6E22', color: '#1FAA6E' }} title="Accettato: non si può più modificare">🔒 bloccato</span>}
-                  <span>{p.alloggio} · {dataIt(p.checkin)}→{dataIt(p.checkout)} · {eur(Number(p.totale))}</span>
+                  <span>{p.alloggio} · {dataIt(p.checkin)}→{dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))} · {eur(Number(p.totale))}</span>
                   {scaduto && <span className="pill pill-Scaduto">tempo scaduto</span>}
                   <span className="azioni">
                     <button className="mini" onClick={() => setApri(apri === p.id ? null : p.id)}>{apri === p.id ? 'chiudi' : '👁 anteprima'}</button>

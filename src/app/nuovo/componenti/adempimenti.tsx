@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { ArrivoAdempimento, StatoSinfonia } from '../tipi';
-import { api, dataIt } from '../utilita';
+import { api, dataIt, notti, nottiTesto } from '../utilita';
 
 // ── Adempimenti (solo Titolare) — punto 6 delle richieste, 23/11/2026 ─────────────────────────
 // Arrivi del periodo con lo stato di ciascuno per Alloggiati Web, file da caricare sul portale e stato
@@ -74,7 +74,7 @@ export function SezioneAdempimenti({ oggi, onCambiato }: { oggi: string; onCambi
                   const attivo = x.stato !== 'Inviata' && x.stato !== 'Non soggetta';
                   return (
                     <tr key={x.prenotazioneId}>
-                      <td><b>{dataIt(x.checkin)}</b><br /><small className="sub">fino al {dataIt(x.checkout)}</small></td>
+                      <td><b>{dataIt(x.checkin)}</b><br /><small className="sub">fino al {dataIt(x.checkout)} · {nottiTesto(notti(x.checkin, x.checkout))}</small></td>
                       <td>{x.alloggio}<br /><small className="sub">{x.ospite} · {x.canale}</small></td>
                       <td>{x.ospitiAttesi} / {x.schedine}</td>
                       <td>

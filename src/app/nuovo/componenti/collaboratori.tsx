@@ -41,16 +41,16 @@ export function CollaboratoriBox({ utenti, anagrafica, permessi, onCambiato }: {
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <div className="cardhead">
-        <h2>Chi ha accesso al sistema <small>({utenti.length})</small></h2>
+        <h2>Persone con accesso <small>({utenti.length})</small></h2>
         <button className="add" onClick={() => setNuovo({ nome: '', ruolo: 'Collaboratore' })}>＋ Persona</button>
       </div>
-      <p className="sub">Crei la scheda (nome e ruolo) e il programma genera un link solo per quella persona: aprendolo entra, senza username né password. Chi ha il link entra come lei.
+      <p className="sub">Crei la scheda (nome e ruolo) e il programma genera un link solo per quella persona: aprendolo entra, senza username né password. Chi ha il link entra come lei. &quot;Elimina&quot; cancella la persona, il suo link e i suoi permessi.
       </p>
       {invito && (
         <div className="form" style={{ padding: 12, background: 'var(--coral-soft)', borderRadius: 10, marginBottom: 10 }}>
           <b>Link personale di {invito.nome}{invito.copiato ? ' — copiato ✓' : ''}</b>
           <input readOnly value={invito.url} onFocus={(e) => e.target.select()} style={{ width: '100%', boxSizing: 'border-box', fontSize: 12 }} />
-          <p className="sub">Mandalo solo a {invito.nome} (WhatsApp va bene). Aprendolo trova il pulsante per entrare e le istruzioni per mettere l&apos;app sul telefono; basta farlo una volta su ogni dispositivo, poi resta dentro. Per toglierle l&apos;accesso usa &quot;disattiva&quot;, oppure &quot;nuovo link&quot; se il link è finito in mani sbagliate.</p>
+          <p className="sub">Mandalo solo a {invito.nome} (WhatsApp va bene). Aprendolo trova il pulsante per entrare e le istruzioni per mettere l&apos;app sul telefono; basta farlo una volta su ogni dispositivo, poi resta dentro. Per toglierle l&apos;accesso usa &quot;disattiva&quot; o &quot;elimina&quot;, oppure &quot;nuovo link&quot; se il link è finito in mani sbagliate.</p>
           <button onClick={() => setInvito(null)}>Chiudi</button>
         </div>
       )}
@@ -58,7 +58,7 @@ export function CollaboratoriBox({ utenti, anagrafica, permessi, onCambiato }: {
         <div className="form" style={{ marginBottom: 10 }}>
           <label>Nome<input value={nuovo.nome} onChange={(e) => setNuovo({ ...nuovo, nome: e.target.value })} autoFocus /></label>
           <label>Ruolo<select value={nuovo.ruolo} onChange={(e) => setNuovo({ ...nuovo, ruolo: e.target.value })}>
-            {['Collaboratore', 'Pulizie', 'Proprietario'].map((r) => <option key={r} value={r}>{r === 'Collaboratore' ? 'Operatore' : r === 'Pulizie' ? 'Addetto pulizie' : r}</option>)}
+            {['Collaboratore', 'Proprietario'].map((r) => <option key={r} value={r}>{r === 'Collaboratore' ? 'Operatore' : r === 'Pulizie' ? 'Addetto pulizie' : r}</option>)}
           </select></label>
           <div className="modalactions">
             <button className="add" onClick={crea} disabled={busy || !nuovo.nome.trim()}>{busy ? '…' : 'Crea e genera il link'}</button>
@@ -83,10 +83,12 @@ export function CollaboratoriBox({ utenti, anagrafica, permessi, onCambiato }: {
               {u.ruolo !== 'Titolare' && (
                 <button className="mini" onClick={async () => { await api('attiva-utente', { id: u.id, dati: { attivo: !u.attivo } }); await onCambiato(); }}>{u.attivo ? 'disattiva' : 'riattiva'}</button>
               )}
-              {u.ruolo === 'Pulizie' && (
-                <button className="mini" onClick={async () => {
-                  if (!confirm(`Eliminare per sempre l'operatore "${u.nome}"? Funziona solo se non ha ancora nessuna pulizia agganciata (altrimenti usa "disattiva").`)) return;
-                  try { await api('elimina-operatore-pulizie', { id: u.id }); await onCambiato(); }
+              {u.ruolo !== 'Titolare' && (
+                <button className="mini" style={{ color: '#E5484D' }} onClick={async () => {
+                  if (!confirm(`Eliminare del tutto ${u.nome}?
+
+Si cancellano la persona, il suo link personale e i suoi permessi: non potrà più entrare. Le prenotazioni e i preventivi che ha registrato restano. Non si può annullare.`)) return;
+                  try { await api('elimina-persona', { id: u.id }); if (invito?.nome === u.nome) setInvito(null); await onCambiato(); }
                   catch (e) { alert(e instanceof Error ? e.message : String(e)); }
                 }}>🗑️ elimina</button>
               )}

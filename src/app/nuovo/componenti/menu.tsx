@@ -6,16 +6,16 @@ import { PushToggle, StileToggle, TemaToggle } from './ui';
 // come un pannello di vetro e raggruppa le sezioni per ciò che si fa (non per ordine di creazione). Sul computer restano le schede in alto.
 
 const GRUPPI: { titolo: string; voci: string[] }[] = [
-  { titolo: 'Ogni giorno', voci: ['dashboard', 'calendario', 'prenotazioni', 'documenti', 'pulizie'] },
+  { titolo: 'Ogni giorno', voci: ['dashboard', 'calendario', 'prenotazioni', 'documenti'] },
   { titolo: 'Ospiti', voci: ['ospiti', 'documentiospiti', 'promemoria'] },
   { titolo: 'Adempimenti', voci: ['alloggiati', 'adempimenti'] },
   { titolo: 'Conti', voci: ['rendiconti', 'spese', 'scadenze'] },
-  { titolo: 'Gestione', voci: ['immobili', 'link', 'registro', 'guida'] },
+  { titolo: 'Gestione', voci: ['immobili', 'persone', 'link', 'registro', 'guida'] },
 ];
 
 const ICONE: Record<string, string> = {
   dashboard: '📊', calendario: '📅', prenotazioni: '📋', documenti: '📄', pulizie: '🧹', ospiti: '👥', documentiospiti: '🗂️', promemoria: '💬',
-  alloggiati: '🛂', adempimenti: '📑', rendiconti: '💶', spese: '🧾', scadenze: '⏰', immobili: '🏠', link: '🔗', registro: '🔒', guida: '❓',
+  alloggiati: '🛂', adempimenti: '📑', rendiconti: '💶', spese: '🧾', scadenze: '⏰', immobili: '🏠', persone: '👤', link: '🔗', registro: '🔒', guida: '❓',
 };
 
 export function MenuLaterale({ aperto, onChiudi, visibili, tab, etichetta, onScegli, nome, onLink, onEsci }: {

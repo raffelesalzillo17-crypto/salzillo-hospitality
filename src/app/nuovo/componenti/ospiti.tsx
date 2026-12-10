@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react';
 import type { Campo, Dati, Ospite } from '../tipi';
-import { api, dataIt } from '../utilita';
+import { api, dataIt, notti, nottiTesto } from '../utilita';
 
 // ── Scheda Ospiti (punto 4 delle richieste, 23/11/2026) ───────────────────────────────────
 // Elenco con ricerca (nome, telefono, email), filtri (valutazione, ultimo soggiorno, numero di
@@ -126,7 +126,7 @@ export function SezioneOspiti({ dati, sess, setModale, onCambiato }: {
                   <span className={`vchip v-${o.valutazione}`}>{o.valutazione}</span>
                   <span className="empty">{st.numero} soggiorni</span>
                   {(o.soggiorni ?? []).length === 0 ? <small className="empty">Nessun soggiorno registrato.</small> : (o.soggiorni ?? []).map((s) => (
-                    <div key={s.id} className="row">{dataIt(s.checkin)} → {dataIt(s.checkout)} · {s.alloggio} · {s.canale}</div>
+                    <div key={s.id} className="row">{dataIt(s.checkin)} → {dataIt(s.checkout)} · {nottiTesto(notti(s.checkin, s.checkout))} · {s.alloggio} · {s.canale}</div>
                   ))}
                   {sess.puoModificare && <button type="button" className="mini" onClick={() => setModale({
                     titolo: nomeCompleto(o), azione: 'aggiorna-ospite', id: o.id, campi: campiOspite,
@@ -181,7 +181,7 @@ export function SezioneOspiti({ dati, sess, setModale, onCambiato }: {
                       {(o.soggiorni ?? []).length === 0 ? <small className="empty">Nessun soggiorno registrato.</small> : (
                         <table className="tbl" style={{ margin: 0 }}><tbody>
                           {(o.soggiorni ?? []).map((s) => (
-                            <tr key={s.id}><td>{dataIt(s.checkin)} → {dataIt(s.checkout)}</td><td>{s.alloggio}</td><td>{s.canale}</td><td><small>{s.stato}</small></td></tr>
+                            <tr key={s.id}><td>{dataIt(s.checkin)} → {dataIt(s.checkout)} · {nottiTesto(notti(s.checkin, s.checkout))}</td><td>{s.alloggio}</td><td>{s.canale}</td><td><small>{s.stato}</small></td></tr>
                           ))}
                         </tbody></table>
                       )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { InvioAlloggiati, SchedinaAlloggiati, SchedinaDaVerificare } from '../tipi';
-import { api, dataIt } from '../utilita';
+import { api, dataIt, notti, nottiTesto } from '../utilita';
 import { controlloOspitiSchedine } from '../../../lib/controlloOspiti';
 
 export function CalendariBox({ alloggio, onClose }: { alloggio: { id: string; nome: string }; onClose: () => void }) {
@@ -81,7 +81,7 @@ export function CalendariBox({ alloggio, onClose }: { alloggio: { id: string; no
       </p>
         {blocchi.map((b) => (
           <div key={b.id} className="row">
-            <b>{dataIt(b.checkin)} → {dataIt(b.checkout)}</b> <small style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180 }}>{b.nota}</small>
+            <b>{dataIt(b.checkin)} → {dataIt(b.checkout)}</b> <small>{nottiTesto(notti(b.checkin, b.checkout))}</small> <small style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180 }}>{b.nota}</small>
             <button className="linklike" onClick={() => rimuoviBlocco(b.id)}>rimuovi</button>
           </div>
         ))}

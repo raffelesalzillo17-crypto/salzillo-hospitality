@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Alloggio, Blocco, Dati, EventoLoc, LinkUtile, Operatore, Prenotazione, PrezzoPer, Pulizia } from '../tipi';
-import { BottoneFatto } from './pulizie';
-import { CANALE_COLOR, api, creaBlocco, dataIt, eur, mancanoDocumenti, rimuoviBloccoApi } from '../utilita';
+import type { Alloggio, Blocco, Dati, EventoLoc, LinkUtile, Prenotazione, PrezzoPer } from '../tipi';
+import { CANALE_COLOR, api, creaBlocco, dataIt, eur, mancanoDocumenti, notti, nottiTesto, rimuoviBloccoApi } from '../utilita';
 
 export function SezioneCalendario({ dati, attive, oggi, onSel, puoModificare, titolare = false, onCambiato }: {
   dati: Dati; attive: Prenotazione[]; oggi: string; onSel: (p: Prenotazione) => void; puoModificare: boolean; titolare?: boolean; onCambiato: () => Promise<void>;
@@ -13,8 +12,6 @@ export function SezioneCalendario({ dati, attive, oggi, onSel, puoModificare, ti
   const eventi = (dati.eventi ?? []) as EventoLoc[];
   const prezzi = (dati.prezzi ?? []) as PrezzoPer[];
   const blocchi = (dati.blocchi ?? []) as Blocco[];
-  const pulizie = (dati.pulizie ?? []) as Pulizia[];
-  const operatoriPulizie = (dati.operatoriPulizie ?? []) as Operatore[];
   return (
     <>
       <div className="subtabs">
@@ -24,7 +21,7 @@ export function SezioneCalendario({ dati, attive, oggi, onSel, puoModificare, ti
           </button>
         ))}
       </div>
-      {sub === 'griglia' && <Calendario prenotazioni={attive} alloggi={dati.alloggi} oggi={oggi} onSel={onSel} eventi={eventi} prezzi={prezzi} blocchi={blocchi} pulizie={pulizie} operatoriPulizie={operatoriPulizie} puoModificare={puoModificare} onCambiato={onCambiato} conflitti={dati.conflittiCalendario ?? []} />}
+      {sub === 'griglia' && <Calendario prenotazioni={attive} alloggi={dati.alloggi} oggi={oggi} onSel={onSel} eventi={eventi} prezzi={prezzi} blocchi={blocchi} puoModificare={puoModificare} onCambiato={onCambiato} conflitti={dati.conflittiCalendario ?? []} />}
       {sub === 'prezzi' && <PannelloPrezzi prezzi={prezzi} alloggi={dati.alloggi} eventi={eventi} puoModificare={titolare} onCambiato={onCambiato} />}
       {sub === 'eventi' && <PannelloEventi eventi={eventi} puoModificare={puoModificare} onCambiato={onCambiato} />}
     </>
@@ -238,30 +235,27 @@ function LegendaCal({ puoModificare }: { puoModificare: boolean }) {
       {Object.entries(CANALE_COLOR).filter(([k]) => k !== 'No Tax').map(([k, c]) => <span key={k}><i style={{ background: c }} />{k}</span>)}
       <span><i style={{ background: '#1FAA6E', outline: '2px dashed #8C7BD8', outlineOffset: -2 }} />🚫 No Tax (esente da imposte)</span>
       <span><i style={{ background: 'repeating-linear-gradient(135deg,#888,#888 4px,#aaa 4px,#aaa 8px)' }} />Bloccato</span>
-      <span><i style={{ background: 'var(--coral)', borderRadius: '50%' }} />Pulizia da fare</span>
-      <span><i style={{ background: '#1FAA6E', borderRadius: '50%', opacity: .75 }} />Pulizia fatta</span>
-      {puoModificare && <span className="empty">Per bloccare delle notti: trascina su una riga vuota, oppure (da telefono) tocca il primo e l&apos;ultimo giorno. Chiedo sempre conferma.</span>}
+      {puoModificare && <span className="empty">Per chiudere un alloggio tocca il suo nome a sinistra e scegli le date. Si può anche trascinare su una riga vuota (da telefono: tocca il primo e l&apos;ultimo giorno).</span>}
     </div>
   );
 }
 
-function VistaAgenda({ giorni, alloggi, prenotazioni, onSel, pulizie }: {
-  giorni: string[]; alloggi: Alloggio[]; prenotazioni: Prenotazione[]; onSel: (p: Prenotazione) => void; pulizie: Pulizia[];
+function VistaAgenda({ giorni, alloggi, prenotazioni, blocchi, onSel, onChiusure }: {
+  giorni: string[]; alloggi: Alloggio[]; prenotazioni: Prenotazione[]; blocchi: Blocco[]; onSel: (p: Prenotazione) => void; onChiusure?: (a: Alloggio) => void;
 }) {
   const attivi = alloggi.filter((a) => a.attivo);
   const [primo, ...resto] = giorni;
   function righe(g: string, mostraLiberi: boolean) {
     return attivi.map((a) => {
       const dentro = prenotazioni.find((p) => p.alloggio === a.nome && p.checkin <= g && p.checkout > g);
-      const pul = pulizie.find((pu) => pu.alloggioId === a.id && pu.data === g);
-      if (!dentro && !mostraLiberi && !pul) return null;
+      const chiuso = blocchi.find((b) => b.alloggioId === a.id && b.checkin <= g && b.checkout > g);
+      if (!dentro && !mostraLiberi && !chiuso) return null;
       return (
-        <button type="button" key={a.id + g} className="cal-agenda-riga" onClick={() => dentro && onSel(dentro)}>
+        <button type="button" key={a.id + g} className="cal-agenda-riga" onClick={() => (dentro ? onSel(dentro) : onChiusure?.(a))}>
           <b>{a.emoji} {a.nome}</b>
-          <span>{dentro ? dentro.ospite : 'Libero'}</span>
+          <span>{dentro ? dentro.ospite : chiuso ? `🔒 ${chiuso.nota || 'Chiuso'}` : 'Libero'}</span>
+          {dentro && <small>{nottiTesto(notti(dentro.checkin, dentro.checkout))}</small>}
           {dentro?.checkin === g && <small>arrivo</small>}
-          {dentro?.checkout === g && <small>parte oggi</small>}
-          {pul && <small>{pul.confermataIl ? 'pulizia fatta' : `pulizia${pul.oraPrevista ? ` ore ${pul.oraPrevista}` : ' da fare'}`}</small>}
         </button>
       );
     });
@@ -281,9 +275,9 @@ function VistaAgenda({ giorni, alloggi, prenotazioni, onSel, pulizie }: {
   );
 }
 
-export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], prezzi = [], blocchi = [], pulizie = [], operatoriPulizie = [], puoModificare = false, onCambiato, conflitti = [] }: {
+export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], prezzi = [], blocchi = [], puoModificare = false, onCambiato, conflitti = [] }: {
   prenotazioni: Prenotazione[]; alloggi: Alloggio[]; oggi: string; onSel: (p: Prenotazione) => void; eventi?: EventoLoc[]; prezzi?: PrezzoPer[];
-  blocchi?: Blocco[]; pulizie?: Pulizia[]; operatoriPulizie?: Operatore[]; puoModificare?: boolean; onCambiato?: () => Promise<void>; conflitti?: ConflittoCal[];
+  blocchi?: Blocco[]; puoModificare?: boolean; onCambiato?: () => Promise<void>; conflitti?: ConflittoCal[];
 }) {
   const [vista, setVista] = useState<'mese' | 'settimana' | 'agenda'>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 'agenda' : 'mese'));
   const [offset, setOffset] = useState(0);
@@ -291,15 +285,20 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
   const [largScorri, setLargScorri] = useState(0);
   const [anteprima, setAnteprima] = useState<Anteprima | null>(null);
   const [vaiOggi, setVaiOggi] = useState(0);
+  const [chiusureDi, setChiusureDi] = useState<Alloggio | null>(null);
   const contRef = useRef<HTMLDivElement>(null);
   const scorrRef = useRef<HTMLDivElement>(null);
 
+  // Misure: il riquadro c'è sempre, l'area che scorre solo nelle viste Mese e Settimana. Prima la misura partiva una volta
+  // sola e, aprendo il calendario in vista Agenda (telefono), restava a zero: colonna dei nomi larga il doppio e settimana di 2 giorni.
   useEffect(() => {
-    const el = contRef.current; const sc = scorrRef.current; if (!el || !sc) return;
-    const ro = new ResizeObserver(() => { setLarg(el.clientWidth); setLargScorri(sc.clientWidth); });
-    ro.observe(el); ro.observe(sc); setLarg(el.clientWidth); setLargScorri(sc.clientWidth);
+    const el = contRef.current; if (!el) return;
+    const sc = scorrRef.current;
+    const misura = () => { setLarg(el.clientWidth); if (sc) setLargScorri(sc.clientWidth); };
+    const ro = new ResizeObserver(misura);
+    ro.observe(el); if (sc) ro.observe(sc); misura();
     return () => ro.disconnect();
-  }, []);
+  }, [vista]);
 
   const { giorni, label } = useMemo(() => {
     if (vista === 'agenda') {
@@ -323,7 +322,7 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
   const fissa = stretto ? 84 : 160;
   // Settimana: i 7 giorni occupano esattamente la larghezza dell'area che scorre (misurata), quindi niente giorni tagliati nemmeno a 390 px.
   // Mese: celle da 40 px con scorrimento fluido.
-  const CELL = vista === 'mese' ? 40 : Math.max(30, Math.floor((largScorri || 600) / 7));
+  const CELL = vista === 'mese' ? 40 : Math.max(30, Math.floor(((largScorri || 600) - fissa) / 7));
   const primoGiorno = giorni[0], ultimoGiorno = giorni[giorni.length - 1];
 
   // "Oggi": torna al periodo corrente e porta il giorno di oggi al centro con uno scorrimento morbido
@@ -367,15 +366,11 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
           <button className={vista === 'settimana' ? 'on' : ''} onClick={() => { setVista('settimana'); setOffset(0); }}>Settimana</button>
         </span>
       </div>
-      {vista === 'agenda' && <VistaAgenda giorni={giorni} alloggi={alloggi} prenotazioni={prenotazioni} onSel={onSel} pulizie={pulizie} />}
-      {vista !== 'agenda' && <div className="cal2col">
-        <div className="cal-fixed" style={{ width: fissa }}>
-          <div className="cal-corner" />
-          {prezzi.length > 0 && <div className="cal-room cal-prezzo">💶 €/notte</div>}
-          {alloggiAttivi.map((a) => <div key={a.id} className="cal-room" title={a.nome}>{a.emoji} {a.nome}</div>)}
-        </div>
+      {vista === 'agenda' && <VistaAgenda giorni={giorni} alloggi={alloggi} prenotazioni={prenotazioni} blocchi={blocchi} onSel={onSel} onChiusure={puoModificare ? setChiusureDi : undefined} />}
+      {vista !== 'agenda' && (
         <div className="tablescroll cal-scorri" ref={scorrRef}>
-          <div className="cal" style={{ ['--cell' as string]: `${CELL}px`, gridTemplateColumns: `repeat(${giorni.length}, var(--cell))` }}>
+          <div className="cal" style={{ ['--cell' as string]: `${CELL}px`, ['--fissa' as string]: `${fissa}px`, gridTemplateColumns: `var(--fissa) repeat(${giorni.length}, var(--cell))` }}>
+            <div className="cal-corner cal-sticky" />
             {giorni.map((g) => {
               const d = new Date(g);
               const we = d.getDay() === 0 || d.getDay() === 6;
@@ -384,27 +379,33 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
                 <small>{d.toLocaleDateString('it-IT', { weekday: 'short' }).replace('.', '')}{ev ? '🎉' : ''}</small><span>{d.getDate()}</span>
               </div>;
             })}
-            {prezzi.length > 0 && (
-              <div className="cal-track" style={{ gridColumn: `1 / span ${giorni.length}`, height: 22 }}>
+            {prezzi.length > 0 && <>
+              <div className="cal-room cal-prezzo cal-sticky">💶 €/notte</div>
+              <div className="cal-track" style={{ gridColumn: `2 / span ${giorni.length}`, height: 22 }}>
                 {giorni.map((g) => {
                   const glob = prezzi.filter((p) => !p.alloggioId && p.dal <= g && p.al >= g).pop();
                   return <div key={g} className="cal-cell cal-prz" style={{ width: CELL }}>{glob ? Math.round(Number(glob.prezzoNotte)) : ''}</div>;
                 })}
               </div>
-            )}
+            </>}
             {alloggiAttivi.map((a) => (
-              <CalRow key={a.id} giorni={giorni} cell={CELL} alloggioId={a.id} alloggioNome={a.nome}
-                prenotazioni={prenotazioni.filter((p) => p.alloggio === a.nome && p.checkout > primoGiorno && p.checkin <= ultimoGiorno)}
-                prezzi={prezzi.filter((p) => p.alloggioId === a.id)}
-                blocchi={blocchi.filter((b) => b.alloggioId === a.id && b.checkout > primoGiorno && b.checkin <= ultimoGiorno)}
-                pulizie={pulizie.filter((pu) => pu.alloggioId === a.id && pu.data >= primoGiorno && pu.data <= ultimoGiorno)}
-                operatoriPulizie={operatoriPulizie}
-                puoModificare={puoModificare} onCambiato={onCambiato}
-                onSel={onSel} onAnteprima={setAnteprima} conflittoIds={conflittoIds} />
+              <Fragment key={a.id}>
+                {puoModificare
+                  ? <button type="button" className="cal-room cal-sticky cal-room-btn" title={`Chiusure di ${a.nome}`} onClick={() => setChiusureDi(a)}>{a.emoji} {a.nome}<i aria-hidden="true">🔒</i></button>
+                  : <div className="cal-room cal-sticky" title={a.nome}>{a.emoji} {a.nome}</div>}
+                <CalRow giorni={giorni} cell={CELL} alloggioId={a.id} alloggioNome={a.nome}
+                  prenotazioni={prenotazioni.filter((p) => p.alloggio === a.nome && p.checkout > primoGiorno && p.checkin <= ultimoGiorno)}
+                  prezzi={prezzi.filter((p) => p.alloggioId === a.id)}
+                  blocchi={blocchi.filter((b) => b.alloggioId === a.id && b.checkout > primoGiorno && b.checkin <= ultimoGiorno)}
+                  puoModificare={puoModificare} onCambiato={onCambiato}
+                  onSel={onSel} onAnteprima={setAnteprima} conflittoIds={conflittoIds} />
+              </Fragment>
             ))}
           </div>
         </div>
-      </div>}
+      )}
+      {chiusureDi && <PannelloChiusure alloggio={chiusureDi} oggi={oggi} prenotazioni={prenotazioni.filter((p) => p.alloggio === chiusureDi.nome)}
+        blocchi={blocchi.filter((b) => b.alloggioId === chiusureDi.id)} onCambiato={onCambiato} onClose={() => setChiusureDi(null)} />}
       {ap && anteprima && typeof document !== 'undefined' && createPortal(
       <>
       <div className="cal-veil" onClick={() => setAnteprima(null)} />
@@ -412,7 +413,7 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
           onClick={(e) => e.stopPropagation()} onMouseLeave={() => { if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) return; setAnteprima(null); }}>
           <button className="cal-chiudi" onClick={() => setAnteprima(null)} aria-label="Chiudi">✕</button>
           <b className="cal-ap-nome">{ap.ospite}</b>
-          <div>{dataIt(ap.checkin)} → {dataIt(ap.checkout)} · {Math.max(1, Math.round((Date.parse(ap.checkout) - Date.parse(ap.checkin)) / 864e5))} nott{Math.round((Date.parse(ap.checkout) - Date.parse(ap.checkin)) / 864e5) === 1 ? 'e' : 'i'} · {ap.numeroOspiti} ospit{ap.numeroOspiti === 1 ? 'e' : 'i'}</div>
+          <div>{dataIt(ap.checkin)} → {dataIt(ap.checkout)} · {nottiTesto(notti(ap.checkin, ap.checkout))} · {ap.numeroOspiti} ospit{ap.numeroOspiti === 1 ? 'e' : 'i'}</div>
           <div><span className="chip" style={{ background: (CANALE_COLOR[ap.canale] || '#888') + '33', color: CANALE_COLOR[ap.canale] || '#888' }}>{ap.canale}</span> {ap.regimePrenotazione === 'No Tax' && <span className="chip" style={{ background: '#8C7BD833', color: '#8C7BD8' }}>🚫 No Tax: esente da ogni imposta</span>} {ap.regimePrenotazione === 'Esente da tassa di soggiorno' && <span className="chip" style={{ background: '#C97A1633', color: '#C97A16' }}>esente tassa di soggiorno</span>} {ap.stato !== 'Attiva' && <small>{ap.stato}</small>}</div>
           {pagamento && <div style={{ color: pagamento.colore, fontWeight: 700 }}>{pagamento.testo}</div>}
           {ap.daVerificare && <div style={{ color: '#8C7BD8' }}>⚠️ Da verificare: {ap.daVerificareMotivo ?? 'sparita dal calendario'}</div>}
@@ -428,19 +429,15 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
   );
 }
 
-export function CalRow({ giorni, cell, alloggioId, alloggioNome, prenotazioni, prezzi = [], blocchi = [], pulizie = [], operatoriPulizie = [], puoModificare = false, onCambiato, onSel, onAnteprima = () => {}, conflittoIds = new Set<string>() }: {
+export function CalRow({ giorni, cell, alloggioId, alloggioNome, prenotazioni, prezzi = [], blocchi = [], puoModificare = false, onCambiato, onSel, onAnteprima = () => {}, conflittoIds = new Set<string>() }: {
   giorni: string[]; cell: number; alloggioId: string; alloggioNome: string; prenotazioni: Prenotazione[]; prezzi?: PrezzoPer[];
-  blocchi?: Blocco[]; pulizie?: Pulizia[]; operatoriPulizie?: Operatore[]; puoModificare?: boolean; onCambiato?: () => Promise<void>; onSel: (p: Prenotazione) => void;
+  blocchi?: Blocco[]; puoModificare?: boolean; onCambiato?: () => Promise<void>; onSel: (p: Prenotazione) => void;
   onAnteprima?: (a: Anteprima | null) => void; conflittoIds?: Set<string>;
 }) {
   const primo = giorni[0];
   const idx = (d: string) => Math.round((Date.parse(d) - Date.parse(primo)) / 864e5);
   const [drag, setDrag] = useState<{ start: number; end: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [puAperta, setPuAperta] = useState<string | null>(null);
-  const [addettoSel, setAddettoSel] = useState('');
-
-  const oggiLocale = new Date().toISOString().slice(0, 10);
   const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
   const [ancora, setAncora] = useState<number | null>(null);
 
@@ -467,7 +464,7 @@ export function CalRow({ giorni, cell, alloggioId, alloggioNome, prenotazioni, p
   }
   async function sblocca(b: Blocco) {
     if (!puoModificare || busy) return;
-    if (!confirm(`Sbloccare ${alloggioNome} dal ${dataIt(b.checkin)} al ${dataIt(b.checkout)}?${b.nota ? `\n${b.nota}` : ''}`)) return;
+    if (!confirm(`Riaprire ${alloggioNome} dal ${dataIt(b.checkin)} al ${dataIt(b.checkout)} (${nottiTesto(notti(b.checkin, b.checkout))})?${b.nota ? `\n${b.nota}` : ''}`)) return;
     setBusy(true);
     try { await rimuoviBloccoApi(b.id); await onCambiato?.(); }
     finally { setBusy(false); }
@@ -496,7 +493,7 @@ export function CalRow({ giorni, cell, alloggioId, alloggioNome, prenotazioni, p
   }, [drag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="cal-track" style={{ gridColumn: `1 / span ${giorni.length}`, userSelect: drag ? 'none' : undefined }}>
+    <div className="cal-track" style={{ gridColumn: `2 / span ${giorni.length}`, userSelect: drag ? 'none' : undefined }}>
       {giorni.map((g, i) => {
         const pz = prezzi.filter((p) => p.dal <= g && p.al >= g).pop();
         const sel = (drag && i >= Math.min(drag.start, drag.end) && i <= Math.max(drag.start, drag.end)) || ancora === i;
@@ -516,7 +513,7 @@ export function CalRow({ giorni, cell, alloggioId, alloggioNome, prenotazioni, p
         return (
           <button key={b.id} className="cal-bar blocco" onClick={() => sblocca(b)} disabled={!puoModificare || busy}
             style={{ left: start * cell + 4, width: (end - start) * cell - 8 }}
-            title={`Bloccato · ${dataIt(b.checkin)}→${dataIt(b.checkout)}${b.nota ? ` · ${b.nota}` : ''}${puoModificare ? ' — clicca per sbloccare' : ''}`}>
+            title={`Chiuso · ${dataIt(b.checkin)}→${dataIt(b.checkout)} · ${nottiTesto(notti(b.checkin, b.checkout))}${b.nota ? ` · ${b.nota}` : ''}${puoModificare ? ' — clicca per sbloccare' : ''}`}>
             <span>🔒 {b.nota || 'Bloccato'}</span>
           </button>
         );
@@ -535,42 +532,74 @@ export function CalRow({ giorni, cell, alloggioId, alloggioNome, prenotazioni, p
           </button>
         );
       })}
-      {pulizie.map((pu) => {
-        const i = idx(pu.data);
-        if (i < 0 || i >= giorni.length) return null;
-        const fatta = !!pu.confermataIl;
-        return (
-          <div key={pu.id} className="cal-pulizia-wrap" style={{ left: i * cell }}>
-            <button type="button" className={'cal-pulizia-badge' + (fatta ? ' fatta' : '')}
-              onClick={(e) => { e.stopPropagation(); setPuAperta(puAperta === pu.id ? null : pu.id); setAddettoSel(''); }}
-              title={`Pulizia ${dataIt(pu.data)}${fatta ? ` — fatta${pu.addettoNome ? ` da ${pu.addettoNome}` : ''}` : ' — da fare, clicca per confermare'}`}>
-              🧹
-            </button>
-            {puAperta === pu.id && (
-              <div className="cal-pulizia-pop" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
-                {fatta ? (
-                  <p className="empty">Fatta{pu.addettoNome ? ` da ${pu.addettoNome}` : ''} il {pu.confermataIl ? new Date(pu.confermataIl).toLocaleDateString('it-IT') : ''}.</p>
-                ) : (
-                  <>
-                    {operatoriPulizie.length > 0 && (
-                      <select value={addettoSel} onChange={(e) => setAddettoSel(e.target.value)}>
-                        <option value="">chi ha pulito?</option>
-                        {operatoriPulizie.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-                      </select>
-                    )}
-                    {/* Punto 9: conferma a due passaggi, annullo per 10 secondi, mai prima del giorno del check-out (il server lo controlla comunque) */}
-                    <BottoneFatto disabilitato={pu.data > oggiLocale} motivo={`da fare dal ${dataIt(pu.data)}`}
-                      conferma={async () => { await api('conferma-pulizia', { id: pu.id, dati: { addettoId: addettoSel || undefined } }); }}
-                      annulla={async () => { await api('annulla-pulizia', { id: pu.id }); }}
-                      finito={async () => { setPuAperta(null); setAddettoSel(''); await onCambiato?.(); }} />
-                  </>
-                )}
-                <button className="linklike" onClick={() => setPuAperta(null)}>chiudi</button>
-              </div>
-            )}
+    </div>
+  );
+}
+
+// ── Chiusure di un alloggio (10/12/2026) ──────────────────────────────────────────────────
+// Si apre toccando il nome dell'alloggio nel calendario: si scelgono la prima e l'ultima notte di chiusura, con una nota.
+// Le chiusure entrano nel calendario esportato verso Airbnb e Booking, quindi bloccano le date anche lì.
+function PannelloChiusure({ alloggio, oggi, prenotazioni, blocchi, onCambiato, onClose }: {
+  alloggio: Alloggio; oggi: string; prenotazioni: Prenotazione[]; blocchi: Blocco[]; onCambiato?: () => Promise<void>; onClose: () => void;
+}) {
+  const [f, setF] = useState({ dal: '', al: '', nota: '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  // "al" è l'ultima notte chiusa: l'alloggio riapre il giorno dopo.
+  const riapre = f.al ? addGiorni(f.al, 1) : '';
+  const n = f.dal && riapre ? notti(f.dal, riapre) : 0;
+  const future = blocchi.filter((b) => b.checkout > oggi).sort((a, b) => a.checkin.localeCompare(b.checkin));
+
+  async function salva() {
+    setErr('');
+    if (!f.dal || !f.al) { setErr('Scegli la prima e l\'ultima notte di chiusura.'); return; }
+    if (f.al < f.dal) { setErr('L\'ultima notte non può venire prima della prima.'); return; }
+    const pren = prenotazioni.find((p) => p.stato === 'Attiva' && p.checkin < riapre && p.checkout > f.dal);
+    if (pren) { setErr(`In quelle date c'è già una prenotazione: ${pren.ospite}, ${dataIt(pren.checkin)} → ${dataIt(pren.checkout)}.`); return; }
+    const gia = blocchi.find((b) => b.checkin < riapre && b.checkout > f.dal);
+    if (gia) { setErr(`Si sovrappone a una chiusura già messa: ${dataIt(gia.checkin)} → ${dataIt(gia.checkout)}.`); return; }
+    setBusy(true);
+    try {
+      await creaBlocco(alloggio.id, f.dal, riapre, f.nota.trim() || undefined);
+      setF({ dal: '', al: '', nota: '' });
+      await onCambiato?.();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+  async function togli(b: Blocco) {
+    if (!confirm(`Riaprire ${alloggio.nome} dal ${dataIt(b.checkin)} al ${dataIt(b.checkout)} (${nottiTesto(notti(b.checkin, b.checkout))})?`)) return;
+    setBusy(true);
+    try { await rimuoviBloccoApi(b.id); await onCambiato?.(); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="card modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Chiusure di ${alloggio.nome}`}>
+        <button className="x" onClick={onClose} aria-label="Chiudi">✕</button>
+        <h2>🔒 Chiusure · {alloggio.emoji} {alloggio.nome}</h2>
+        <p className="sub">Le date chiuse non si possono prenotare: si bloccano anche su Airbnb e Booking al prossimo aggiornamento dei loro calendari.</p>
+        <div className="form">
+          <label>Prima notte chiusa<input type="date" min={oggi} value={f.dal} onChange={(e) => setF({ ...f, dal: e.target.value, al: f.al && f.al < e.target.value ? e.target.value : f.al })} /></label>
+          <label>Ultima notte chiusa<input type="date" min={f.dal || oggi} value={f.al} onChange={(e) => setF({ ...f, al: e.target.value })} /></label>
+          {n > 0 && <p className="sub">= {nottiTesto(n)} · riapre il {dataIt(riapre)}</p>}
+          <label>Nota <span style={{ fontWeight: 400 }}>(facoltativa)</span><input placeholder="es. manutenzione, uso personale" value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} /></label>
+        </div>
+        {err && <p className="err">{err}</p>}
+        <div className="modalactions">
+          <button className="add" disabled={busy || !f.dal || !f.al} onClick={salva}>{busy ? '…' : '🔒 Chiudi queste date'}</button>
+          <button onClick={onClose}>Fine</button>
+        </div>
+        <h3 style={{ marginTop: 16 }}>Chiusure in corso e future <small>({future.length})</small></h3>
+        {future.length === 0 ? <p className="empty">Nessuna chiusura.</p> : future.map((b) => (
+          <div key={b.id} className="docrow">
+            <b>{dataIt(b.checkin)} → {dataIt(addGiorni(b.checkout, -1))}</b>
+            <small>{nottiTesto(notti(b.checkin, b.checkout))} · riapre il {dataIt(b.checkout)}</small>
+            {b.nota && <span className="empty">{b.nota}</span>}
+            <span className="azioni"><button className="mini" disabled={busy} onClick={() => togli(b)} aria-label="Togli questa chiusura">✕ riapri</button></span>
           </div>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }

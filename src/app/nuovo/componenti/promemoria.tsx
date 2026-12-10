@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Alloggio, AttivitaPromemoria, Promemoria, PromemoriaPrenotazione, RegolaPromemoria, RigaMessaggioPrenotazione } from '../tipi';
-import { api } from '../utilita';
+import { api, notti, nottiTesto } from '../utilita';
 import { FormModale } from './ui';
 import { CANALI as ELENCO_CANALI } from '../../../lib/canali';
 
@@ -66,7 +66,7 @@ function CardAttivita({ a, puoModificare, onCambiato }: { a: AttivitaPromemoria;
     <div className="docrow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
         <b>{a.azione === 'Messaggio ospite' ? '📨' : '🔔'} {a.ospite}</b>
-        <span className="empty">{a.alloggio} · {ggmm(a.checkin)} → {ggmm(a.checkout)}</span>
+        <span className="empty">{a.alloggio} · {ggmm(a.checkin)} → {ggmm(a.checkout)} · {nottiTesto(notti(a.checkin, a.checkout))}</span>
         <span className={`pill ${aperta && scaduta ? 'pill-Scaduto' : 'pill-Bozza'}`}>
           {aperta ? (scaduta ? 'da fare ora' : `dal ${fmtScadenza(a.scadenza)}`) : a.stato.toLowerCase()}
         </span>
@@ -134,7 +134,7 @@ function PerPrenotazione({ elenco, puoModificare, onCambiato }: { elenco: Promem
         <div key={p.prenotazioneId} className="docrow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
             <b>{p.ospite}</b>
-            <span className="empty">{p.alloggio} · {ggmm(p.checkin)} → {ggmm(p.checkout)} · {p.canale}</span>
+            <span className="empty">{p.alloggio} · {ggmm(p.checkin)} → {ggmm(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))} · {p.canale}</span>
           </div>
           {p.righe.map((r) => <RigaMessaggio key={r.regolaId} r={r} puoModificare={puoModificare} onCambiato={onCambiato} />)}
         </div>

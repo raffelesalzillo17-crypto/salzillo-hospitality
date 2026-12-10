@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Dati } from '../tipi';
-import { api } from '../utilita';
+import { api, notti, nottiTesto } from '../utilita';
 
 // ── Registro delle azioni, cestino e controllo Drive (solo Titolare) ─────────────────────
 // Punto 5 delle richieste, 23/11/2026. Il registro dice chi ha fatto cosa e quando, senza mai
@@ -18,7 +18,7 @@ const NOMI_AZIONE: Record<string, string> = {
   'crea-preventivo': 'Preventivo creato', 'stato-preventivo': 'Stato preventivo cambiato', 'accetta-preventivo': 'Preventivo accettato',
   'elimina-preventivo': 'Preventivo eliminato (nel cestino)', 'conferma-pulizia': 'Pulizia confermata', 'crea-pulizia': 'Pulizia creata',
   'elimina-pulizia': 'Pulizia eliminata', 'invita-collaboratore': 'Accesso creato', 'link-accesso': 'Link personale mostrato o rigenerato',
-  'attiva-utente': 'Accesso attivato/disattivato', 'imposta-permesso': 'Permesso cambiato', 'elimina-operatore-pulizie': 'Operatore eliminato',
+  'attiva-utente': 'Accesso attivato/disattivato', 'imposta-permesso': 'Permesso cambiato', 'elimina-operatore-pulizie': 'Operatore eliminato', 'elimina-persona': 'Persona eliminata',
   'mostra-password-wifi': 'Password WiFi mostrata', 'mostra-numero-documento': 'Numero documento mostrato', 'rivela-negato': 'Tentativo non permesso di vedere un dato',
   'ripristina-dal-cestino': 'Ripristinato dal cestino', 'crea-prezzo': 'Prezzo impostato', 'cancella-prezzo': 'Prezzo rimosso',
   'crea-evento': 'Evento creato', 'cancella-evento': 'Evento rimosso', 'controlla-drive': 'Controllo condivisione Drive', 'applica-conservazione': 'Copie dei documenti cancellate dopo la ricevuta',
@@ -110,7 +110,7 @@ export function SezioneRegistro({ dati, onCambiato }: { dati: Dati; onCambiato: 
           <table className="tbl" style={{ marginTop: 10 }}><tbody>
             {proposte.map((p) => (
               <tr key={p.prenotazioneId}>
-                <td><b>{p.ospite}</b><br /><small className="sub">{p.alloggio} · {p.checkin.split('-').reverse().join('/')} → {p.checkout.split('-').reverse().join('/')}</small></td>
+                <td><b>{p.ospite}</b><br /><small className="sub">{p.alloggio} · {p.checkin.split('-').reverse().join('/')} → {p.checkout.split('-').reverse().join('/')} · {nottiTesto(notti(p.checkin, p.checkout))}</small></td>
                 <td><small>{p.copieDocumento} copie su Drive<br />{p.schedineConNumero} numeri di documento</small></td>
                 <td className="num"><button className="mini coral" disabled={busy === p.prenotazioneId} onClick={() => applicaConservazione(p)}>🗑 Cancella copie</button></td>
               </tr>

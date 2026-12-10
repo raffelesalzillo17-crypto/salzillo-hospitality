@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ArrivoAdempimento, Dati, Prenotazione, Pulizia } from '../tipi';
-import { CANALE_COLOR, dataIt, eur } from '../utilita';
+import type { ArrivoAdempimento, Dati, Prenotazione } from '../tipi';
+import { CANALE_COLOR, dataIt, eur, notti, nottiTesto } from '../utilita';
 
 // ── Dashboard (punto 7 delle richieste, 23/11/2026) ───────────────────────────────────────
 // Riepilogo di tutti gli immobili con indicatori etichettati, e "Cosa manca" diviso in blocchi.
@@ -114,9 +114,9 @@ function ChipRegime({ p }: { p: Prenotazione }) {
 }
 
 /** Primo blocco della dashboard: quello che succede oggi, prima dei numeri del mese. */
-export function SezioneOggi({ oggi, arrivi, partenze, pulizie, puoModificare, onApri, onVaiPulizie, azioniArrivo }: {
-  oggi: string; arrivi: Prenotazione[]; partenze: Prenotazione[]; pulizie: Pulizia[]; puoModificare: boolean;
-  onApri: (p: Prenotazione) => void; onVaiPulizie: () => void; azioniArrivo: (p: Prenotazione) => ReactNode;
+export function SezioneOggi({ oggi, arrivi, partenze, puoModificare, onApri, azioniArrivo }: {
+  oggi: string; arrivi: Prenotazione[]; partenze: Prenotazione[]; puoModificare: boolean;
+  onApri: (p: Prenotazione) => void; azioniArrivo: (p: Prenotazione) => ReactNode;
 }) {
   return (
     <section className="card sezione-oggi" aria-label="Oggi">
@@ -127,7 +127,7 @@ export function SezioneOggi({ oggi, arrivi, partenze, pulizie, puoModificare, on
           <b>{p.ospite}</b>
           <span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.alloggio}</span>
           <ChipRegime p={p} />
-          <small>fino al {dataIt(p.checkout)}</small>
+          <small>fino al {dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))}</small>
           {puoModificare && <span className="azioni-riga" onClick={(e) => e.stopPropagation()}>{azioniArrivo(p)}</span>}
         </div>
       ))}
@@ -137,17 +137,7 @@ export function SezioneOggi({ oggi, arrivi, partenze, pulizie, puoModificare, on
           <b>{p.ospite}</b>
           <span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.alloggio}</span>
           <ChipRegime p={p} />
-          <small>dal {dataIt(p.checkin)}</small>
-        </div>
-      ))}
-      <h3 className="oggi-sotto">Pulizie <small>{pulizie.length}</small></h3>
-      {pulizie.length === 0 ? <p className="empty">Nessuna pulizia oggi.</p> : pulizie.map((pu) => (
-        <div key={pu.id} className="row" onClick={onVaiPulizie}>
-          <b>{pu.alloggio}</b>
-          {pu.oraPrevista ? <span>ore {pu.oraPrevista}</span> : <small>orario non indicato</small>}
-          {pu.confermataIl ? <span className="chip" style={{ background: '#1FAA6E22', color: '#1FAA6E' }}>fatta</span> : <span className="chip" style={{ background: '#C97A1622', color: '#C97A16' }}>da fare</span>}
-          {pu.prossimoCheckin === pu.data && <span className="chip" style={{ background: '#E5484D22', color: '#E5484D' }}>arrivo oggi</span>}
-          <button type="button" className="mini" onClick={(e) => { e.stopPropagation(); onVaiPulizie(); }}>Apri</button>
+          <small>dal {dataIt(p.checkin)} · {nottiTesto(notti(p.checkin, p.checkout))}</small>
         </div>
       ))}
     </section>
@@ -185,7 +175,7 @@ export function CosaManca({ dati, ruoloTitolare, onApriPrenotazione, onVai }: { 
         setB(d);
       } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     })();
-  }, [dati.prenotazioni.length, dati.pulizie?.length, dati.scadenze.length]);
+  }, [dati.prenotazioni.length, dati.scadenze.length]);
 
   return (
     <div className="card">
@@ -195,9 +185,6 @@ export function CosaManca({ dati, ruoloTitolare, onApriPrenotazione, onVai }: { 
         <>
           <Blocco titolo="Pagamenti da incassare (prossimi 7 giorni)" chip={b.pagamenti.length} colore="#1D6DF0" vuoto="Nessun saldo in sospeso.">
             {b.pagamenti.map((p) => <div key={p.id} className="row" style={{ cursor: 'pointer' }} onClick={() => onApriPrenotazione(p.id)}>{p.ospite} <small>{p.alloggio} · arrivo {dataIt(p.checkin)}</small><b style={{ marginLeft: 'auto' }}>{eur(p.residuo)}</b></div>)}
-          </Blocco>
-          <Blocco titolo="Pulizie di oggi e domani" chip={b.pulizie.length} colore="#C97A16" vuoto="Nessuna pulizia da fare.">
-            {b.pulizie.map((p) => <div key={p.id} className="row" style={{ cursor: 'pointer', ...(p.urgente ? { borderLeft: '3px solid #E5484D', paddingLeft: 6 } : {}) }} onClick={() => onVai('pulizie')}>{p.alloggio} <small>{dataIt(p.data)}</small>{p.urgente && <span className="chip" style={{ background: '#E5484D22', color: '#E5484D', fontWeight: 800 }}>⚡ urgente: arrivo lo stesso giorno</span>}</div>)}
           </Blocco>
           <Blocco titolo="Scadenze (prossimi 30 giorni e scadute)" chip={b.scadenze.length} colore="#8C7BD8" vuoto="Nessuna scadenza in arrivo.">
             {b.scadenze.map((s) => <div key={s.id} className="row" style={{ cursor: 'pointer' }} onClick={() => onVai('scadenze')}>{s.titolo} <small>{dataIt(s.data)}{s.immobile ? ` · ${s.immobile}` : ''}</small>{s.scaduta && <span className="chip" style={{ background: '#E5484D22', color: '#E5484D' }}>scaduta</span>}</div>)}
@@ -215,7 +202,7 @@ export function CosaManca({ dati, ruoloTitolare, onApriPrenotazione, onVai }: { 
             {b.sovrapposizioni.map((s, i) => <div key={i} className="row" style={{ cursor: 'pointer' }} onClick={() => onVai('calendario')}><b>{s.alloggio}</b> <small>{s.testo}</small></div>)}
           </Blocco>
           <Blocco titolo="Prenotazioni da verificare" chip={b.daVerificare.length} colore="#8C7BD8" vuoto="Nessuna prenotazione sparita dai calendari.">
-            {b.daVerificare.map((p) => <div key={p.id} className="row" style={{ cursor: 'pointer' }} onClick={() => onApriPrenotazione(p.id)}><b>{p.alloggio}</b> <small>{dataIt(p.checkin)}→{dataIt(p.checkout)} · {p.motivo}</small></div>)}
+            {b.daVerificare.map((p) => <div key={p.id} className="row" style={{ cursor: 'pointer' }} onClick={() => onApriPrenotazione(p.id)}><b>{p.alloggio}</b> <small>{dataIt(p.checkin)}→{dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))} · {p.motivo}</small></div>)}
           </Blocco>
         </>
       )}

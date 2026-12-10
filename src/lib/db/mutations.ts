@@ -317,13 +317,13 @@ export async function creaPrenotazione(d: {
     stato, note: d.note || null, creata_da: d.creataDa || null,
     regime_prenotazione: regimePren, regime_motivo: regimePren === 'Esente da tassa di soggiorno' ? (d.regimeMotivo || null) : null,
   }).returning();
-  // Pulizia agganciata al check-out — creata in automatico, non deve essere aggiunta a mano.
-  const insPul = db.insert(pulizie).values({ alloggio_id: d.alloggioId, prenotazione_id: prenotazioneId, data: d.checkout });
+  // Dal 10/12/2026 le pulizie non si tracciano più (le camere si rifanno sempre): niente pulizia agganciata al check-out.
+  // Il costo pulizia dell'alloggio resta nel calcolo dell'utile.
 
   let r: typeof prenotazioni.$inferSelect;
   try {
-    if (insOspite) { const [, p] = await db.batch([insOspite, insPren, insPul]); r = p[0]; }
-    else { const [p] = await db.batch([insPren, insPul]); r = p[0]; }
+    if (insOspite) { const [, p] = await db.batch([insOspite, insPren]); r = p[0]; }
+    else { const [p] = await db.batch([insPren]); r = p[0]; }
   } catch (e) {
     if (eErroreVincoloSovrapposizione(e)) {
       throw new ErroreSovrapposizione("Date non disponibili: l'alloggio è appena stato occupato da un'altra prenotazione per queste date.");
@@ -1035,16 +1035,22 @@ export async function impostaAttivoUtente(id: string, attivo: boolean) {
 // già storico agganciato (pulizie fatte davvero, da tenere per l'operatore che se n'è occupato),
 // si rifiuta e si suggerisce "disattiva" invece — che già toglie l'operatore dalle scelte
 // disponibili senza perdere chi ha pulito cosa in passato.
-export async function eliminaOperatorePulizie(id: string) {
+/** Elimina del tutto una persona (10/12/2026): la scheda, il suo link personale (la chiave sta nella scheda), i permessi
+ *  e le iscrizioni alle notifiche. Da quel momento il link e le sessioni aperte non valgono più (la sessione rilegge
+ *  l'utente dal database). Prenotazioni, preventivi e pulizie che aveva registrato restano, senza il suo nome;
+ *  il Registro delle azioni resta intero. Il Titolare non si può eliminare. */
+export async function eliminaPersona(id: string, chiamanteId: string) {
   const db = getDb();
   const [u] = await db.select({ ruolo: utenti.ruolo }).from(utenti).where(eq(utenti.id, id));
-  if (!u) throw new Error('Operatore non trovato');
-  if (u.ruolo !== 'Pulizie') throw new Error('Questa azione è solo per operatori Pulizie — per gli altri ruoli usa "disattiva".');
-  const [pu] = await db.select({ n: sql<number>`count(*)` }).from(pulizie).where(eq(pulizie.addetto_id, id));
-  if (Number(pu.n) > 0) {
-    throw new Error(`Questo operatore ha ${pu.n} pulizie agganciate — usa "disattiva" invece, per non perdere lo storico di chi ha pulito cosa.`);
-  }
-  await db.delete(utenti).where(eq(utenti.id, id));
+  if (!u) throw new Error('Persona non trovata');
+  if (u.ruolo === 'Titolare' || id === chiamanteId) throw new Error('Il Titolare non si può eliminare.');
+  await db.batch([
+    db.update(prenotazioni).set({ creata_da: null }).where(eq(prenotazioni.creata_da, id)),
+    db.update(preventivi).set({ creato_da: null }).where(eq(preventivi.creato_da, id)),
+    db.update(pulizie).set({ addetto_id: null }).where(eq(pulizie.addetto_id, id)),
+    db.delete(permessiImmobile).where(eq(permessiImmobile.utente_id, id)),
+    db.delete(utenti).where(eq(utenti.id, id)),
+  ]);
   return { ok: true };
 }
 

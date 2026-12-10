@@ -101,7 +101,7 @@ button{cursor:pointer;font-family:inherit}
 .cal-hint{position:absolute;left:6px;top:-1px;z-index:6;background:var(--coral);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:0 0 8px 8px;white-space:nowrap;}
 .cal-hint button{background:#fff3;border:none;color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;font-size:11px;}
 .cal-anteprima{position:fixed;z-index:50;width:260px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px #0004;font-size:12.5px;display:flex;flex-direction:column;gap:4px;}
-@media (max-width:640px){.cal-fixed .cal-room{font-size:12px;padding:0 6px;color:var(--ink);}.calhead h2{font-size:15px;}}
+@media (max-width:640px){.cal-room{font-size:12px;padding:0 6px;color:var(--ink);}.calhead h2{font-size:15px;}}
 .cal2col{display:flex;align-items:flex-start;min-width:0;}
 .cal-fixed{flex:none;width:160px;}
 .cal{display:grid;position:relative;font-size:12px;}
@@ -477,7 +477,14 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 .scad-azioni{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto;}
 .oggi-sotto{font-size:13px;margin:10px 0 2px;}
 .azioni-riga{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;}
-.cal-fixed{position:sticky;left:0;z-index:2;}
+/* Nomi degli alloggi nella stessa griglia delle caselle (10/12/2026): stessa riga = sempre allineati; restano fermi a sinistra mentre si scorre. */
+.cal-sticky{position:sticky;left:0;z-index:4;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);}
+.cal-room,.cal-corner{min-width:0;}
+.cal-room-btn{width:100%;border:none;border-radius:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);cursor:pointer;text-align:left;gap:4px;font-family:inherit;}
+.cal-room-btn i{margin-left:auto;font-style:normal;font-size:11px;opacity:.45;}
+.cal-room-btn:hover,.cal-room-btn:focus-visible{background:var(--coral-soft);}
+.cal-room-btn:hover i{opacity:1;}
+@media (max-width:640px){.cal-room-btn i{display:none;}}
 .cal-agenda-riga{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;width:100%;min-height:48px;padding:8px 2px;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;font-size:15px;}
 .cal-agenda-riga b{flex:1 1 120px;}
 .cal-agenda-riga span{font-weight:700;}

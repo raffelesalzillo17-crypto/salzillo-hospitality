@@ -16,7 +16,7 @@ export const CANALE_COLOR: Record<string, string> = {
 
 // La scheda 'documenti' mostra soprattutto i preventivi (più le richieste dal sito e i file
 // veri su Drive) — il nome in tab riflette quello che ci si trova davvero.
-export const TAB_LABEL: Partial<Record<string, string>> = { documenti: 'Preventivi', documentiospiti: 'Documenti ospiti', alloggiati: 'Alloggiati Web', link: 'Link utili', promemoria: 'Promemoria' };
+export const TAB_LABEL: Partial<Record<string, string>> = { documenti: 'Preventivi', documentiospiti: 'Documenti ospiti', alloggiati: 'Alloggiati Web', link: 'Link utili', promemoria: 'Promemoria', persone: 'Persone' };
 
 export function applicaTema(t: Tema) {
   const el = document.documentElement;
@@ -36,7 +36,31 @@ export async function api(azione: string, payload: Record<string, unknown> = {})
 
 /** Scarica come Excel o CSV una tabella già visibile (es. prenotazioni coi filtri attivi): la formatta il server, che non legge altro dal database. */
 /** Sezioni che hanno un indirizzo proprio: /nuovo/<sezione>. */
-export const TAB_URL = ['dashboard', 'calendario', 'prenotazioni', 'documenti', 'pulizie', 'ospiti', 'documentiospiti', 'promemoria', 'alloggiati', 'adempimenti', 'rendiconti', 'spese', 'scadenze', 'immobili', 'link', 'registro', 'guida'] as const;
+export const TAB_URL = ['dashboard', 'calendario', 'prenotazioni', 'documenti', 'ospiti', 'documentiospiti', 'promemoria', 'alloggiati', 'adempimenti', 'rendiconti', 'spese', 'scadenze', 'immobili', 'persone', 'link', 'registro', 'guida'] as const;
+
+/** Notti tra check-in e check-out (date ISO). */
+export const notti = (checkin: string, checkout: string) =>
+  checkin && checkout ? Math.max(0, Math.round((Date.parse(checkout) - Date.parse(checkin)) / 864e5)) : 0;
+export const nottiTesto = (n: number) => `${n} nott${n === 1 ? 'e' : 'i'}`;
+
+/** Legge un importo scritto o incollato all'italiana o all'inglese: "120", "120,50", "1.471,00 €", "€ 1,471.00", "1 471,5". */
+export function leggiImporto(testo: string): string {
+  let t = testo.replace(/[^\d.,-]/g, '');
+  if (!t) return '';
+  const ultVirg = t.lastIndexOf(','), ultPunto = t.lastIndexOf('.');
+  if (ultVirg >= 0 && ultPunto >= 0) {
+    // Il separatore che viene per ultimo è quello dei decimali; l'altro è delle migliaia.
+    t = ultVirg > ultPunto ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  } else if (ultVirg >= 0) {
+    // Solo virgole: "1,471" con esattamente 3 cifre dopo e più virgole = migliaia; altrimenti decimali.
+    t = /^\d{1,3}(,\d{3})+$/.test(t) && t.split(',').length > 2 ? t.replace(/,/g, '') : t.replace(/,/g, (m, i) => (i === ultVirg ? '.' : ''));
+  } else if (ultPunto >= 0) {
+    // Solo punti: "1.471" o "1.471.000" (gruppi da 3) = migliaia all'italiana; "120.5" = decimali.
+    t = /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t.replace(/\./g, (m, i) => (i === ultPunto ? '.' : ''));
+  }
+  const n = Number(t);
+  return Number.isFinite(n) ? String(n) : '';
+}
 
 export async function scaricaTabella(nome: string, formato: 'xlsx' | 'csv', intestazioni: string[], righe: (string | number | null)[][]) {
   const r = await fetch('/api/nuovo/esporta-tabella', {

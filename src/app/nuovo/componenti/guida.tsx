@@ -1,7 +1,7 @@
 'use client';
 
 // Guida del gestionale (riscritta il 23/11/2026): frasi brevi, un tema per voce, le stesse parole in tutto il programma.
-// Parole fisse: "Titolare" (tutto), "Operatore" (prenotazioni, calendario, ospiti, pulizie), "Addetto pulizie" (solo pulizie);
+// Parole fisse: "Titolare" (tutto), "Operatore" (prenotazioni, calendario, ospiti); le pulizie non si tracciano più dal 10/12/2026;
 // "Canale" = da dove arriva la prenotazione; "Regime fiscale" = come viene trattata dal punto di vista delle imposte.
 
 type Voce = { titolo: string; chi?: string; righe: string[] };
@@ -10,13 +10,13 @@ const SEZIONI: Voce[] = [
   { titolo: '📊 Dashboard', righe: [
     'Il quadro del mese per tutti gli immobili. Cambi mese con le frecce e, se sei il Titolare, filtri per proprietario.',
     'Gli importi (incasso lordo, commissioni, netto, spese, tassa di soggiorno) sono gli stessi dei Rendiconti dello stesso mese. Occupazione e prezzo medio a notte hanno la spiegazione scritta sotto.',
-    'Sotto trovi chi arriva e chi parte, poi "Cosa manca": pagamenti da incassare nei prossimi 7 giorni, pulizie di oggi e domani, scadenze dei prossimi 30 giorni (quelle già scadute sono segnate), schedine mancanti o in ritardo, sovrapposizioni di calendario e prenotazioni da verificare.',
+    'Sotto trovi chi arriva e chi parte, poi "Cosa manca": pagamenti da incassare nei prossimi 7 giorni, scadenze dei prossimi 30 giorni (quelle già scadute sono segnate), schedine mancanti o in ritardo, sovrapposizioni di calendario e prenotazioni da verificare.',
   ] },
   { titolo: '📅 Calendario', righe: [
     'Una riga per ogni alloggio, una barra colorata per ogni prenotazione. Puoi vedere il mese o la settimana (parte dal lunedì); il pulsante "Oggi" ti riporta alla data di oggi.',
     'Passa il mouse sopra una barra (da telefono, toccala) per vedere ospite, notti, canale e stato del pagamento.',
     'Le prenotazioni senza imposte hanno il segno 🚫 e un bordo tratteggiato.',
-    'Per bloccare delle notti trascina su una riga vuota (da telefono: tocca il primo e l\'ultimo giorno). Ti chiede sempre conferma.',
+    'Per chiudere un alloggio tocca il suo nome a sinistra: scegli le date "dal" e "al", aggiungi una nota se vuoi, e lì vedi e togli le chiusure già messe. Si può ancora trascinare su una riga vuota (da telefono: tocca il primo e l\'ultimo giorno).',
     'In alto compare un avviso se una prenotazione si sovrappone a un calendario di Airbnb o Booking.',
     'Le schede "Prezzi" (solo Titolare) ed "Eventi" servono come promemoria: prezzi consigliati per periodo e date con sagre o fiere, che si evidenziano nel calendario.',
   ] },
@@ -57,16 +57,9 @@ const SEZIONI: Voce[] = [
   ] },
   { titolo: '🔔 Notifiche', chi: 'Titolare e operatore', righe: [
     'Tocca "🔕 notifiche" in alto per riceverle su questo telefono o computer. Su iPhone prima aggiungi questa app alla schermata Home (Condividi → Aggiungi a Home) e riaprila da lì.',
-    'Ogni mattina ricevi un riepilogo (arrivi, partenze, pulizie, messaggi da mandare, scadenze vicine) e un avviso quando dai calendari arriva una prenotazione nuova, una sovrapposizione o una prenotazione sparita.',
+    'Ogni mattina ricevi un riepilogo (arrivi, partenze, messaggi da mandare, scadenze vicine) e un avviso quando dai calendari arriva una prenotazione nuova, una sovrapposizione o una prenotazione sparita.',
     'Nelle notifiche non ci sono mai nomi o dati degli ospiti, solo numeri e il tipo di cosa da fare: i dettagli si vedono aprendo il gestionale.',
     'Per spegnerle tocca di nuovo il pulsante ("🔔 notifiche"). Vale solo per il dispositivo che stai usando.',
-  ] },
-  { titolo: '🧹 Pulizie', righe: [
-    'Una pulizia si può segnare "fatta" solo dal giorno del check-out. Per sicurezza serve una conferma in due passaggi e per 10 secondi puoi annullare.',
-    'Per ogni pulizia puoi indicare l\'addetto, l\'orario, le note e spuntare la checklist dell\'alloggio (si modifica dalla scheda Immobili).',
-    'Se nello stesso alloggio arriva un ospite lo stesso giorno, la pulizia è urgente.',
-    'Quelle dopo il check-out si creano da sole. "Pulizia extra" serve per le richieste in più.',
-    'Compaiono anche nel calendario come 🧹.',
   ] },
   { titolo: '🛂 Alloggiati Web', chi: 'solo Titolare', righe: [
     'Invia le schedine alla Polizia di Stato, una per volta. Compaiono solo quelle de Il Tulipano, con canale Airbnb, Booking o Diretto e regime diverso da No Tax.',
@@ -95,6 +88,11 @@ const SEZIONI: Voce[] = [
     'Proprietari, immobili e alloggi. Da qui li aggiungi e li modifichi; solo il Titolare può eliminarli, e solo se non hanno ancora prenotazioni o altri dati collegati.',
     'In ogni alloggio, "calendari" ti dà il link da incollare su Airbnb e Booking (è segreto e lo puoi rigenerare), i link da importare, il pulsante "Sincronizza ora" e il registro delle sincronizzazioni.',
     'Le prenotazioni importate dai calendari sono segnaposto "da completare". Se una sparisce dal calendario del sito, viene segnata "da verificare": non si cancella mai da sola.',
+  ] },
+  { titolo: '👤 Persone', chi: 'solo Titolare', righe: [
+    'Chi può entrare nel gestionale. Ognuno ha un link personale: aprendolo entra, senza username né password.',
+    '"link" mostra e copia il link della persona; "nuovo link" ne crea un altro e quello vecchio smette di funzionare; "disattiva" la blocca senza cancellarla.',
+    '"Elimina" cancella del tutto la persona, il suo link e i suoi permessi: non può più entrare. Ti chiede sempre conferma.',
   ] },
   { titolo: '🔗 Link utili', righe: [
     'Una rubrica di link comodi (sito vetrina, check-in, WhatsApp e quelli che aggiungi tu) da avere a portata di mano e condividere.',
@@ -143,8 +141,7 @@ export function Guida() {
         <h3>Chi può fare cosa</h3>
         <ul className="guidalist">
           <li><b>Titolare</b>: tutto.</li>
-          <li><b>Operatore</b>: prenotazioni, calendario, ospiti, pagamenti e pulizie. Non elimina niente, non cambia prezzi e impostazioni e vede i documenti solo come ••••1234.</li>
-          <li><b>Addetto pulizie</b>: vede e conferma solo le pulizie.</li>
+          <li><b>Operatore</b>: prenotazioni, calendario, ospiti e pagamenti. Non elimina niente, non cambia prezzi e impostazioni e vede i documenti solo come ••••1234.</li>
           <li>La password del WiFi e il numero completo di un documento si vedono solo dal Titolare, con il pulsante &ldquo;mostra&rdquo;. Ogni visualizzazione resta nel Registro.</li>
         </ul>
       </div>

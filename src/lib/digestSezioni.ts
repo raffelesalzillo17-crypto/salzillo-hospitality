@@ -14,7 +14,6 @@ import {
   testoControlloCalendari,
   testoEventiLocali,
   testoPreventiviScadenza,
-  testoPulizieDomani,
   testoSchedineInScadenza,
 } from './telegramDigest';
 
@@ -29,7 +28,6 @@ export async function sezioneMattina(dryRun = false): Promise<string[]> {
     testoCheckoutOggi(),
     testoControlloCalendari(),
     testoPreventiviScadenza(),
-    testoPulizieDomani(),
     testoSchedineInScadenza(),
     testoPostaInSospeso(),
     // Promemoria e messaggi preparati dalle regole (src/lib/regole.ts). Se il motore ha un problema

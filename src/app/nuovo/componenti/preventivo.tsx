@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Alloggio, Ospite } from '../tipi';
-import { api, dataIt, eur } from '../utilita';
+import { api, dataIt, eur, leggiImporto, nottiTesto } from '../utilita';
 
 export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { alloggi: Alloggio[]; ospiti: Ospite[]; onClose: () => void; onSalvato: () => Promise<void> }) {
   const [f, setF] = useState({ alloggioId: alloggi[0]?.id ?? '', ospiteId: '', checkin: '', checkout: '', ospiti: '2', prezzoNotte: '', prezzo: '', sconto: '', scontoTipo: 'euro', cliente: '', tel: '', ore: '24', note: '' });
@@ -24,6 +24,18 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
   function setTotale(v: string) {
     const pn = v && nnotti ? (Number(v) / nnotti).toFixed(2) : '';
     setF((s) => ({ ...s, prezzo: v, prezzoNotte: pn }));
+  }
+
+  // Campi importo come testo (non type="number"): accettano "120,50" o "1.471,00 €" incollati da WhatsApp o da Airbnb.
+  // Lo stato tiene il valore già normalizzato ("1471"), l'input mostra quello che si scrive finché non si esce dal campo.
+  const [scritto, setScritto] = useState<Record<string, string>>({});
+  function campoImporto(k: 'prezzoNotte' | 'prezzo' | 'sconto', applica: (v: string) => void) {
+    return {
+      type: 'text' as const, inputMode: 'decimal' as const, autoComplete: 'off',
+      value: scritto[k] ?? f[k],
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setScritto((x) => ({ ...x, [k]: e.target.value })); applica(leggiImporto(e.target.value)); },
+      onBlur: () => setScritto((x) => { const n = { ...x }; delete n[k]; return n; }),
+    };
   }
 
   const totLordo = f.prezzo ? Number(f.prezzo) : (f.prezzoNotte && nnotti ? Number(f.prezzoNotte) * nnotti : 0);
@@ -53,7 +65,7 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
     return [
       `${saluto}${primoNome ? ' ' + primoNome : ''}, sono Raffaele di Salzillo Hospitality.`,
       `Ecco il preventivo per ${nomeAlloggio}:`,
-      `Check-in ${f.checkin ? dataIt(f.checkin) : '—'} · Check-out ${f.checkout ? dataIt(f.checkout) : '—'} (${nnotti} notti, ${f.ospiti} ospiti)`,
+      `Check-in ${f.checkin ? dataIt(f.checkin) : '—'} · Check-out ${f.checkout ? dataIt(f.checkout) : '—'} (${nottiTesto(nnotti)}, ${f.ospiti} ospiti)`,
       `Totale ${eur(totFinale)}${scontoEuro > 0 ? ` (sconto −${eur(scontoEuro)})` : ''}`,
       `Per bloccare le date puoi confermare entro ${f.ore || '24'} ore: fino ad allora l'alloggio resta riservato a te, dopodiché torna disponibile.`,
       `Cancellazione gratuita fino a 48h prima del check-in.`,
@@ -107,13 +119,13 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
           </select></label>
           <label>Check-in<input type="date" value={f.checkin} onChange={(e) => setF({ ...f, checkin: e.target.value })} /></label>
           <label>Check-out<input type="date" value={f.checkout} onChange={(e) => setF({ ...f, checkout: e.target.value })} /></label>
-          {nnotti > 0 && <p className="sub">= {nnotti} notti</p>}
+          {nnotti > 0 && <p className="sub">= {nottiTesto(nnotti)}</p>}
           <label>Ospiti<input type="number" min="1" value={f.ospiti} onChange={(e) => setF({ ...f, ospiti: e.target.value })} /></label>
-          <label>Prezzo a notte €<input type="number" step="0.01" value={f.prezzoNotte} onChange={(e) => setNotte(e.target.value)} /></label>
-          <label>Prezzo totale € <span style={{ fontWeight: 400 }}>(o compila questo)</span><input type="number" step="0.01" value={f.prezzo} onChange={(e) => setTotale(e.target.value)} /></label>
+          <label>Prezzo a notte €<input {...campoImporto('prezzoNotte', setNotte)} /></label>
+          <label>Prezzo totale € <span style={{ fontWeight: 400 }}>(o compila questo)</span><input {...campoImporto('prezzo', setTotale)} /></label>
           <label>Sconto <span style={{ fontWeight: 400 }}>(facoltativo)</span>
             <div style={{ display: 'flex', gap: 6 }}>
-              <input type="number" step="0.01" min="0" value={f.sconto} onChange={(e) => setF({ ...f, sconto: e.target.value })} style={{ flex: 1 }} />
+              <input {...campoImporto('sconto', (v) => setF((s) => ({ ...s, sconto: v })))} style={{ flex: 1 }} />
               <select value={f.scontoTipo} onChange={(e) => setF({ ...f, scontoTipo: e.target.value })} style={{ width: 64 }}>
                 <option value="euro">€</option>
                 <option value="percento">%</option>

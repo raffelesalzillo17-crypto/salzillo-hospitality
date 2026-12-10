@@ -25,7 +25,7 @@ export const dynamic = 'force-dynamic';
 // "conferma-pulizia" (controllato sotto) e riceve soltanto i dati delle pulizie. "cancella-prenotazione" resta
 // all'operatore: è un annullamento di stato (con conferma e nel registro), non un'eliminazione del record.
 const SOLO_TITOLARE = new Set([
-  'invita-collaboratore', 'link-accesso', 'imposta-permesso', 'attiva-utente', 'elimina-operatore-pulizie',
+  'invita-collaboratore', 'link-accesso', 'imposta-permesso', 'attiva-utente', 'elimina-persona',
   'elimina-ospite', 'elimina-proprietario', 'elimina-immobile', 'elimina-alloggio', 'elimina-preventivo', 'elimina-pulizia',
   'cancella-evento', 'cancella-link-utile', 'cancella-prezzo',
   'crea-prezzo', 'crea-proprietario', 'aggiorna-proprietario', 'crea-immobile', 'aggiorna-immobile', 'crea-alloggio', 'aggiorna-alloggio',
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
       // Link personale di una persona: lo restituisce (creandolo se manca) o, con rigenera, lo sostituisce.
       case 'link-accesso': r = { chiave: await M.chiaveAccessoUtente(id!, dati.rigenera === true) }; break;
       case 'attiva-utente': r = await M.impostaAttivoUtente(id!, !!dati.attivo); break;
-      case 'elimina-operatore-pulizie': r = await M.eliminaOperatorePulizie(id!); break;
+      case 'elimina-persona': r = await M.eliminaPersona(id!, sess.id); break;
       case 'imposta-permesso': r = await M.impostaPermessoImmobile(dati as Parameters<typeof M.impostaPermessoImmobile>[0]); break;
       case 'anteprima-importi':
         r = await M.calcolaImportiPrenotazione(dati as Parameters<typeof M.calcolaImportiPrenotazione>[0]); break;
