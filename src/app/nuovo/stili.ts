@@ -482,6 +482,9 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 .voce-pericolo{background:none;border:none;color:#E5484D;font-weight:700;font-size:16px;text-align:left;min-height:44px;padding:10px 4px;}
 .conferma-canc{margin-top:12px;padding:12px;border:1px solid #E5484D55;border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
 .conferma-canc p{margin:0;}
+.btn-cancella{border:1.5px solid #E5484D;background:transparent;color:#E5484D;font-weight:700;border-radius:100px;padding:9px 16px;min-height:44px;}
+.riga-check{display:flex;align-items:center;gap:8px;font-weight:600;}
+.riga-check input{width:22px;height:22px;min-height:0 !important;}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#163024;color:#fff;font-weight:700;padding:12px 18px;border-radius:999px;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.25);}
 .cerca-wrap{position:relative;flex:1;min-width:160px;}
 .cerca-wrap .cerca{width:100%;margin:0;padding-right:48px;}

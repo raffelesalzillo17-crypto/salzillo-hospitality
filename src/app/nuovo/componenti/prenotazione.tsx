@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CANALI_SCELTA, canaleConIncasso } from '@/lib/canali';
 import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
@@ -247,6 +247,10 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
   const [err, setErr] = useState('');
   const [menuAzioni, setMenuAzioni] = useState(false);
   const [confermaCanc, setConfermaCanc] = useState<null | { conPenale: boolean; penale: string }>(null);
+  // La conferma si porta al centro del foglio appena compare: niente sotto il piede.
+  const confRef = useRef<HTMLDivElement>(null);
+  const inConferma = !!confermaCanc;
+  useEffect(() => { if (inConferma) confRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [inConferma]);
   const residuo = Math.max(0, Math.round((p.lordo - p.pagamenti.reduce((s, pg) => s + pg.importo, 0)) * 100) / 100);
   const [pag, setPag] = useState<null | { tipo: string; importo: string; metodo: string }>(
     apriPagamentoSubito && p.origine !== 'Foglio' ? { tipo: 'Saldo', importo: residuo ? String(residuo) : '', metodo: 'Contanti' } : null,
@@ -388,30 +392,25 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
               <div className="modalactions piede-pren">
                 <button className="add" onClick={() => { setMenuAzioni(false); setModifica(true); }}>Modifica</button>
                 {p.stato === 'Attiva' && (
-                  <button type="button" className="mini" aria-haspopup="menu" aria-expanded={menuAzioni} aria-label="Altre azioni" onClick={() => setMenuAzioni((v) => !v)}>⋯</button>
-                )}
-                {menuAzioni && p.stato === 'Attiva' && (
-                  <div className="menu-altro menu-ancora" role="menu" aria-label="Cancellazione">
-                    <button type="button" className="voce-pericolo" role="menuitem" onClick={() => { setMenuAzioni(false); setConfermaCanc({ conPenale: false, penale: '' }); }}>Cancella</button>
-                    <button type="button" className="voce-pericolo" role="menuitem" onClick={() => { setMenuAzioni(false); setConfermaCanc({ conPenale: true, penale: '' }); }}>Cancella con penale</button>
-                  </div>
+                  <button type="button" className="btn-cancella" onClick={() => { setMenuAzioni(false); setConfermaCanc({ conPenale: false, penale: '' }); }}>Cancella</button>
                 )}
               </div>
             )}
             {confermaCanc && (
-              <div className="conferma-canc" role="dialog" aria-labelledby="titolo-cancella">
+              <div className="conferma-canc riquadro-conferma" role="dialog" aria-labelledby="titolo-cancella" ref={confRef}>
                 <b id="titolo-cancella">{confermaCanc.conPenale ? 'Cancellare con penale?' : 'Cancellare la prenotazione?'}</b>
                 <p>{p.ospite}</p>
                 <p>{dataIt(p.checkin)} → {dataIt(p.checkout)} · {nottiTesto(notti(p.checkin, p.checkout))} · {p.alloggio}</p>
                 <p>Importo {eur(p.lordo)}</p>
                 <p className="sub">{confermaCanc.conPenale ? 'Le date tornano libere e la penale conta come incasso.' : 'Resta nella lista come cancellata e le date tornano libere.'}</p>
+                <label className="riga-check"><input type="checkbox" checked={confermaCanc.conPenale} onChange={(e) => setConfermaCanc({ ...confermaCanc, conPenale: e.target.checked })} /> Con penale (l&apos;ospite paga comunque una parte)</label>
                 {confermaCanc.conPenale && (
                   <label>Importo penale €
                     <input inputMode="decimal" autoComplete="off" value={confermaCanc.penale} onChange={(e) => setConfermaCanc({ ...confermaCanc, penale: e.target.value })} />
                   </label>
                 )}
-                <div className="modalactions">
-                  <button type="button" className="danger" onClick={cancella} disabled={busy}>{busy ? 'annullo…' : 'Conferma cancellazione'}</button>
+                <div className="bottoni">
+                  <button type="button" className="pericolo" onClick={cancella} disabled={busy}>{busy ? 'cancello…' : 'Conferma cancellazione'}</button>
                   <button type="button" onClick={() => setConfermaCanc(null)} disabled={busy}>Annulla</button>
                 </div>
               </div>
