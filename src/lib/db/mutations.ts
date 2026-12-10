@@ -539,8 +539,13 @@ export async function creaPreventivo(d: {
     note: d.note || null, stato: 'Bozza', creato_da: d.creatoDa || null,
   }).returning();
 
+  // La riga nel database basta per rispondere al telefono: foglio Google e copia su Drive si fanno
+  // dopo la risposta (10/12/2026: il bottone restava su "salvo…" per secondi). Fuori da una richiesta
+  // (script, test) si fanno subito come prima.
+  await dopoLaRisposta(async () => {
   const ctx = await contestoPreventivoPerFoglio(r);
-  await scriviPreventivoSuFoglio(rigaPreventivoDa(r, ctx));
+  try { await scriviPreventivoSuFoglio(rigaPreventivoDa(r, ctx)); }
+  catch (e) { console.error('[creaPreventivo] scrittura sul foglio fallita (non bloccante):', e instanceof Error ? e.message : e); }
 
   // Salva anche una copia vera su Drive (cartella dell'ospite), non solo il PDF al volo che si
   // rigenera ad ogni apertura — si era rotto senza che nessuno se ne accorgesse: un unico
@@ -561,7 +566,18 @@ export async function creaPreventivo(d: {
       console.error('[creaPreventivo] salvataggio su Drive fallito (non bloccante):', e instanceof Error ? e.message : e);
     }
   }
+  });
   return r;
+}
+
+/** Esegue fn dopo aver risposto (next/server `after`); se non siamo dentro una richiesta, subito. */
+async function dopoLaRisposta(fn: () => Promise<void>) {
+  try {
+    const { after } = await import('next/server');
+    after(fn);
+  } catch {
+    await fn();
+  }
 }
 
 // ── Richieste dal sito vetrina ──────────────────────────────────────────────
@@ -689,7 +705,7 @@ export async function backfillPreventiviSuDrive(): Promise<{ salvati: string[]; 
 
 /** "Segna accettato": crea la prenotazione vera (canale Diretto) e la lega al preventivo.
  *  La prenotazione crea l'evento su Google Calendar e finisce nel feed iCal → blocca le OTA. */
-export async function accettaPreventivo(id: string, utenteId?: string) {
+export async function accettaPreventivo(id: string, utenteId?: string, canale?: string) {
   const db = getDb();
   const [p] = await db.select().from(preventivi).where(eq(preventivi.id, id));
   if (!p) throw new Error('Preventivo non trovato');
@@ -698,7 +714,7 @@ export async function accettaPreventivo(id: string, utenteId?: string) {
   const pren = await creaPrenotazione({
     alloggioId: p.alloggio_id, ospiteId: p.ospite_id,
     checkin: p.checkin, checkout: p.checkout, numeroOspiti: p.numero_ospiti,
-    canale: 'Diretto', lordo: Number(p.totale), note: `Da preventivo ${p.codice}`, creataDa: utenteId,
+    canale: canale === 'Airbnb' || canale === 'Booking' ? canale : 'Diretto', lordo: Number(p.totale), note: `Da preventivo ${p.codice}`, creataDa: utenteId,
   });
   const [r] = await db.update(preventivi).set({
     stato: 'Accettato', prenotazione_id: pren.id, accettato_il: new Date(), aggiornato_il: new Date(),
