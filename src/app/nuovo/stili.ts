@@ -327,6 +327,7 @@ html[data-stile="glass"] details.guidavoce{border-top-color:var(--line);}
   .tbl.stack tr.tot{background:var(--coral-soft);}
   .tbl.stack tr.tot td{border-top:none;}
   .tbl.wide{min-width:640px;}
+  .tbl.wide td,.tbl.wide th{white-space:nowrap;overflow-wrap:normal;word-break:normal;}
   .tbl.wide th:first-child,.tbl.wide td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);}
   .tbl.wide td:first-child{box-shadow:2px 0 0 var(--line);}
   .tablescroll:has(.tbl.wide){overflow-x:auto;-webkit-overflow-scrolling:touch;}
@@ -497,7 +498,8 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 .prom-seconda .mini{flex:1;}
 .scad-azioni{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto;}
 .oggi-sotto{font-size:13px;margin:10px 0 2px;}
-.azioni-riga{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;}
+.azioni-riga{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;max-width:100%;}
+.azioni-riga>*{white-space:nowrap;}
 /* Nomi degli alloggi nella stessa griglia delle caselle (10/12/2026): stessa riga = sempre allineati; restano fermi a sinistra mentre si scorre. */
 /* Sfondo pieno, anche col vetro: le barre che scorrono sotto la colonna non devono vedersi attraverso il nome. */
 .cal-sticky{position:sticky;left:0;z-index:4;background:#fff !important;}
@@ -548,7 +550,11 @@ html[data-theme="dark"] .cal-sticky{background:#211F1C !important;}
   .ospiti-mobile{display:block;}
   .rend-bar{position:sticky;top:64px;z-index:6;gap:8px;align-items:center;background:var(--surface);padding:8px 0;margin:-4px 0 8px;}
   html[data-stile="glass"] .rend-bar{background:var(--glass-modal,var(--glass-fill-strong));}
-  .rend-bar b{flex:1;text-align:center;text-transform:capitalize;}
+  .rend-bar b{flex:1;min-width:0;text-align:center;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rend-bar>button{flex:none;}
+  .hint-scorri{display:block !important;position:sticky;left:0;margin:6px 0;font-size:12px;color:var(--ink-muted);}
+  .azioni-riga{margin-left:0;width:100%;}
+  .azioni-riga>*{flex:1 1 auto;text-align:center;justify-content:center;}
   .scad-azioni{width:100%;margin-left:0;}
   .scad-azioni .add{flex:1;}
   .kpi-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;}

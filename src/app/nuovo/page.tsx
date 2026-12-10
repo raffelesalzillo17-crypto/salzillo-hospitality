@@ -48,10 +48,9 @@ function azioniArrivo(p: Prenotazione, ctx: { puoModificare: boolean; onPagament
           target="_blank" rel="noopener">💬 Messaggio</a>
       )}
       <button type="button" className="mini" aria-label={p.checkinConfermatoIl ? 'Segna come non arrivato' : 'Segna come arrivato'}
-        title={p.checkinConfermatoIl ? 'Arrivato — tocca per annullare' : 'Segna come arrivato'}
-        style={p.checkinConfermatoIl ? { background: '#1FAA6E22', color: '#1FAA6E', borderColor: '#1FAA6E55' } : undefined}
+        title={p.checkinConfermatoIl ? 'Già segnato arrivato: tocca per annullare' : 'Segna come arrivato'}
         onClick={ctx.onConferma}>
-        {p.checkinConfermatoIl ? '✓ Arrivato' : 'Arrivato?'}
+        {p.checkinConfermatoIl ? '↩ Annulla arrivo' : '✓ Segna arrivato'}
       </button>
       {p.origine !== 'Foglio' && (
         <button type="button" className="mini" aria-label="Registra incasso" title="Registra il pagamento" onClick={ctx.onPagamento}>💰 Incasso</button>
@@ -343,7 +342,8 @@ export default function Nuovo() {
         <div className="grid">
           <div className="card">
             <h2><i className="ic ic-arrivi">🛬</i>Arrivi <small>prossimi 7 giorni</small></h2>
-            {arrivi.length === 0 ? <p className="empty">Nessun arrivo.</p> : arrivi.map((p) => (
+            {/* chi arriva oggi è già nella sezione Oggi, con gli stessi bottoni: qui non si ripete */}
+            {arrivi.filter((p) => p.checkin !== oggi).length === 0 ? <p className="empty">Nessun altro arrivo nei prossimi 7 giorni.</p> : arrivi.filter((p) => p.checkin !== oggi).map((p) => (
               <div key={p.id} className="row" onClick={() => setPrenSel(p)}>
                 {p.checkin === oggi
                   ? <span className="chip-oggi">OGGI</span>
@@ -362,7 +362,7 @@ export default function Nuovo() {
           </div>
           <div className="card">
             <h2><i className="ic ic-partenze">🛫</i>Partenze <small>prossimi 7 giorni</small></h2>
-            {partenze.length === 0 ? <p className="empty">Nessuna partenza.</p> : partenze.map((p) => (
+            {partenze.filter((p) => p.checkout !== oggi).length === 0 ? <p className="empty">Nessun'altra partenza nei prossimi 7 giorni.</p> : partenze.filter((p) => p.checkout !== oggi).map((p) => (
               <div key={p.id} className="row" onClick={() => setPrenSel(p)}>
                 {p.checkout === oggi
                   ? <span className="chip-oggi">OGGI</span>

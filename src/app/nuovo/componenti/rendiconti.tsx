@@ -130,6 +130,7 @@ export function Rendiconti({ anagrafica, oggi, documenti }: { anagrafica: Anagra
 
           {r.righe.length === 0 ? <p className="empty" style={{ marginTop: 12 }}>Nessuna prenotazione questo mese.</p> : (
             <div className="tablescroll">
+              <p className="solo-mobile hint-scorri">Scorri la tabella verso destra per commissioni, cedolare e netto →</p>
               <table className="tbl full">
                 <thead><tr><th>Check-in</th><th>Ospite</th><th>Alloggio</th><th>Canale</th><th className="num">Lordo</th><th className="num">Commiss.</th><th className="num">Cedolare</th><th className="num">Pulizia</th><th className="num">Gestione</th><th className="num">Netto propr.</th></tr></thead>
                 <tbody>
