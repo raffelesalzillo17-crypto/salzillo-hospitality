@@ -301,6 +301,10 @@ html[data-stile="glass"] details.guidavoce{border-top-color:var(--line);}
 .wrap{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right));padding-top:max(20px,env(safe-area-inset-top));}
 .tbl td,.tbl th{overflow-wrap:anywhere;}
 .tbl td.num,.tbl th.num,.tbl .strong{white-space:nowrap;overflow-wrap:normal;}
+.solo-scheda{display:none;}
+/* Intestazioni su una riga, parole mai spezzate a metà */
+.tbl th{overflow-wrap:normal;word-break:normal;white-space:nowrap;}
+.tbl.pren td.c-in,.tbl.pren td.c-out{white-space:nowrap;}
 .btnfiltri{display:none;}
 .velo{display:none;}
 @media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
@@ -418,14 +422,24 @@ html[data-stile="glass"] .drawerx{background:var(--glass-fill);border-color:var(
   .calhead>button{min-height:44px;min-width:44px;}
   .calvista{margin-left:auto;display:flex;gap:6px;}
   .calvista button{min-height:44px;min-width:44px;}
-  /* schede delle prenotazioni: prima l'ospite, poi date, alloggio, importo e stato; canale e utile restano nei dettagli */
-  .tbl.stack.pren tr{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:8px 12px;margin-bottom:6px;}
-  .tbl.stack.pren td{border-top:none;padding:0;width:auto;display:inline-flex;justify-content:flex-start;text-align:left;font-size:14px;}
+  /* schede delle prenotazioni (classi per colonna, non nth-child): ospite grande; date, notti; alloggio, canale, lordo; stato. L'utile si vede nel dettaglio. */
+  .tbl.stack.pren tr{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:10px 12px;margin-bottom:6px;}
+  .tbl.stack.pren td{border-top:none;padding:0;width:auto;display:inline-flex;align-items:baseline;justify-content:flex-start;text-align:left;font-size:14px;white-space:nowrap;overflow-wrap:normal;}
   .tbl.stack.pren td::before{content:none;}
-  .tbl.stack.pren td:nth-child(3){order:-1;flex:1 1 100%;font-size:16px;font-weight:800;}
-  .tbl.stack.pren td:nth-child(1)::after{content:' →';margin-left:4px;color:var(--ink-muted);}
-  .tbl.stack.pren td:nth-child(4),.tbl.stack.pren td:nth-child(5),.tbl.stack.pren td:nth-child(7){display:none;}
-  .tbl.stack.pren td:nth-child(6){margin-left:auto;font-weight:800;}
+  .tbl.stack.pren td.c-ospite{order:1;flex:1 1 100%;font-size:16px;font-weight:800;white-space:normal;flex-direction:column;}
+  .tbl.stack.pren td.c-in{order:2;}
+  .tbl.stack.pren td.c-in::after{content:'→';margin-left:6px;color:var(--ink-muted);}
+  .tbl.stack.pren td.c-out{order:3;}
+  .tbl.stack.pren td.c-notti{order:4;color:var(--ink-muted);}
+  .tbl.stack.pren td.c-notti::before{content:'·';margin-right:4px;}
+  .tbl.stack.pren td.c-stato{order:5;margin-left:auto;}
+  .tbl.stack.pren td.c-all{order:6;flex:1 1 100%;color:var(--ink-muted);white-space:normal;}
+  .tbl.stack.pren td.c-can{order:7;}
+  .tbl.stack.pren td.c-lordo{order:8;margin-left:auto;font-size:16px;font-weight:800;}
+  .tbl.stack.pren td.c-utile{display:none;}
+  .tbl.stack.pren .solo-scheda{display:inline;margin-left:3px;}
+  .tbl.stack.pren tr.tot td.c-tot{order:1;flex:1 1 auto;font-size:14px;}
+  .tbl.stack.pren tr.tot td.c-stato{display:none;}
   .nota-modulo{display:none;}
   .tbl.stack td:empty{display:none;}
   .wrap input:not([type="checkbox"]):not([type="radio"]),.wrap select,.wrap textarea{min-height:44px;font-size:16px;}

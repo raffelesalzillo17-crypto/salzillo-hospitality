@@ -480,16 +480,16 @@ export default function Nuovo() {
                 <tbody>
                   {lista.map((p) => (
                     <tr key={p.id} onClick={() => setPrenSel(p)}>
-                      <td>{dataIt(p.checkin)}</td><td>{dataIt(p.checkout)}</td><td className="num">{notti(p.checkin, p.checkout)}</td><td>{p.ospite}{p.regimePrenotazione && p.regimePrenotazione !== 'Ordinario' ? <div><ChipRegime p={p} /></div> : null}</td><td>{p.alloggio}</td>
-                      <td><span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.canale}</span></td>
-                      <td className="num">{eur(p.lordo)}</td><td className="num strong">{eur(p.utile)}</td>
-                      <td><span>{p.stato === 'Attiva' ? '✅' : p.stato === 'In attesa di conferma' ? '⏳' : '❌'} <small>{p.stato}</small></span></td>
+                      <td className="c-in">{dataIt(p.checkin)}</td><td className="c-out">{dataIt(p.checkout)}</td><td className="num c-notti">{notti(p.checkin, p.checkout)}<span className="solo-scheda">{notti(p.checkin, p.checkout) === 1 ? 'notte' : 'notti'}</span></td><td className="c-ospite">{p.ospite}{p.regimePrenotazione && p.regimePrenotazione !== 'Ordinario' ? <div><ChipRegime p={p} /></div> : null}</td><td className="c-all">{p.alloggio}</td>
+                      <td className="c-can"><span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.canale}</span></td>
+                      <td className="num c-lordo">{eur(p.lordo)}</td><td className="num strong c-utile">{eur(p.utile)}</td>
+                      <td className="c-stato"><span>{p.stato === 'Attiva' ? '✅' : p.stato === 'In attesa di conferma' ? '⏳' : '❌'} <small>{p.stato}</small></span></td>
                     </tr>
                   ))}
                   {lista.length === 0 && <tr><td colSpan={9} className="empty">Nessuna prenotazione con questi filtri.</td></tr>}
                   {lista.length > 0 && (
-                    <tr className="tot"><td colSpan={6}>Totale ({lista.length})</td>
-                      <td className="num">{eur(somma.lordo)}</td><td className="num strong">{eur(somma.utile)}</td><td></td></tr>
+                    <tr className="tot"><td colSpan={6} className="c-tot">Totale ({lista.length})</td>
+                      <td className="num c-lordo">{eur(somma.lordo)}</td><td className="num strong c-utile">{eur(somma.utile)}</td><td className="c-stato"></td></tr>
                   )}
                 </tbody>
               </table>
