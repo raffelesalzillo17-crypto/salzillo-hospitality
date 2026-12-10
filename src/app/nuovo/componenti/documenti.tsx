@@ -2,13 +2,16 @@
 
 import { useState } from 'react';
 import type { DocumentoCaricato, Ospite, Preventivo, Richiesta } from '../tipi';
+import { CANALI_SCELTA } from '@/lib/canali';
 import { api, dataIt, eur, notti, nottiTesto } from '../utilita';
 
 // ── Documenti / Preventivi ─────────────────────────────────────────────────
-export function Documenti({ sezione = 'preventivi', preventivi, documenti, richieste, ospiti, puoModificare, ruoloTitolare, onCambiato, onNuovoPreventivo }: {
+export function Documenti({ sezione = 'preventivi', preventivi, documenti, richieste, ospiti, puoModificare, ruoloTitolare, onCambiato, onNuovoPreventivo, onApriPrenotazione }: {
   /** Punto 10 (23/11/2026): due sezioni separate, Preventivi e Documenti ospiti (accesso limitato). */
   sezione?: 'preventivi' | 'documenti';
   preventivi: Preventivo[]; documenti: DocumentoCaricato[]; richieste: Richiesta[]; ospiti: Ospite[]; puoModificare: boolean; ruoloTitolare: boolean; onCambiato: () => Promise<void>; onNuovoPreventivo: () => void;
+  /** Dopo la conversione si apre la scheda della prenotazione nata dal preventivo. */
+  onApriPrenotazione?: (id: string) => void;
 }) {
   const [q, setQ] = useState('');
   const [backfillBusy, setBackfillBusy] = useState(false);
@@ -18,14 +21,17 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [prezzoRichiesta, setPrezzoRichiesta] = useState<Record<string, string>>({});
+  // Conferme dentro il foglio, non il dialogo del browser (10/12/2026)
+  const [conferma, setConferma] = useState<null | { id: string; tipo: 'converti' | 'versione' | 'rifiuta' | 'elimina' | 'ignora'; canale?: string }>(null);
 
-  async function azione(id: string, a: 'stato-preventivo' | 'accetta-preventivo' | 'elimina-preventivo' | 'nuova-versione-preventivo', stato?: string) {
-    setBusy(id); setErr(''); setMsg('');
+  async function azione(id: string, a: 'stato-preventivo' | 'accetta-preventivo' | 'elimina-preventivo' | 'nuova-versione-preventivo', stato?: string, canale?: string) {
+    setBusy(id); setErr(''); setMsg(''); setConferma(null);
     try {
-      const r = await api(a, { id, dati: stato ? { stato } : {} }) as { differenze?: string[]; versione?: number; codice?: string } | undefined;
+      const r = await api(a, { id, dati: stato ? { stato } : canale ? { canale } : {} }) as { differenze?: string[]; versione?: number; codice?: string; prenotazione?: { id: string } } | undefined;
       if (a === 'accetta-preventivo') setMsg(r?.differenze?.length ? `⚠️ Prenotazione creata, ma con differenze dal preventivo:\n• ${r.differenze.join('\n• ')}` : '✓ Prenotazione creata con gli stessi dati del preventivo: nessuna differenza.');
       if (a === 'nuova-versione-preventivo') setMsg(`✓ Creata la nuova versione ${r?.codice ?? ''} (versione ${r?.versione ?? ''}) in Bozza.`);
       await onCambiato();
+      if (a === 'accetta-preventivo' && r?.prenotazione?.id) onApriPrenotazione?.(r.prenotazione.id);
     }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(''); }
@@ -41,8 +47,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
   }
 
   async function ignoraRichiesta(id: string) {
-    if (!confirm('Ignorare questa richiesta? Non diventerà un preventivo.')) return;
-    setBusy(id); setErr('');
+    setBusy(id); setErr(''); setConferma(null);
     try { await api('ignora-richiesta', { id }); await onCambiato(); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(''); }
@@ -50,7 +55,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
 
   const ql = q.trim().toLowerCase();
   const filtr = (sezione === 'documenti' ? [] : preventivi).filter((p) => {
-    const nome = `${p.ospiteCognome ?? ''} ${p.ospiteNome ?? ''}`.trim();
+    const nome = `${p.ospiteNome ?? ''} ${p.ospiteCognome ?? ''}`.trim();
     if (ql && !`${nome} ${p.codice} ${p.alloggio}`.toLowerCase().includes(ql)) return false;
     if (statoF && p.stato !== statoF) return false;
     return true;
@@ -58,7 +63,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
   // raggruppa per ospite ("cartella") — preventivi e documenti veri (Drive) insieme
   const gruppi = new Map<string, { nome: string; tel: string | null; righe: Preventivo[]; file: DocumentoCaricato[] }>();
   for (const p of filtr) {
-    const nome = `${p.ospiteCognome ?? ''} ${p.ospiteNome ?? ''}`.trim() || 'Senza nome';
+    const nome = `${p.ospiteNome ?? ''} ${p.ospiteCognome ?? ''}`.trim() || 'Senza nome';
     const k = (p.ospiteId ?? nome);
     if (!gruppi.has(k)) gruppi.set(k, { nome, tel: p.ospiteTelefono, righe: [], file: [] });
     gruppi.get(k)!.righe.push(p);
@@ -67,7 +72,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
   for (const d of (sezione === 'preventivi' ? [] : documenti)) {
     if (!d.ospiteId) continue;
     const o = ospiti.find((x) => x.id === d.ospiteId);
-    const nome = o ? `${o.cognome} ${o.nome}`.trim() : 'Senza nome';
+    const nome = o ? `${o.nome} ${o.cognome}`.trim() : 'Senza nome';
     if (dql && !`${nome} ${d.tipo} ${d.nome}`.toLowerCase().includes(dql)) continue;
     if (!gruppi.has(d.ospiteId)) gruppi.set(d.ospiteId, { nome, tel: o?.telefono ?? null, righe: [], file: [] });
     gruppi.get(d.ospiteId)!.file.push(d);
@@ -133,7 +138,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
           {['Bozza', 'Inviato', 'Accettato', 'Scaduto', 'Rifiutato'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>}
       </div>
-      {err && <p className="err">{err}</p>}
+      {err && <div className="riquadro-errore" role="alert"><b>Non è stato possibile farlo.</b> {err}</div>}
       {msg && <p className="empty" style={{ whiteSpace: 'pre-line', color: msg.startsWith('⚠') ? '#C97A16' : '#1FAA6E' }}>{msg}</p>}
 
       {sezione === 'preventivi' && richieste.length > 0 && (
@@ -151,8 +156,14 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
                   onChange={(e) => setPrezzoRichiesta((p) => ({ ...p, [r.id]: e.target.value }))}
                 />
                 <button className="mini coral" disabled={busy === r.id} onClick={() => creaPreventivoDaRichiesta(r.id)}>📄 Crea preventivo</button>
-                <button className="mini" disabled={busy === r.id} onClick={() => ignoraRichiesta(r.id)}>Ignora</button>
+                <button className="mini" disabled={busy === r.id} onClick={() => setConferma({ id: r.id, tipo: 'ignora' })}>Ignora</button>
               </span>
+              {conferma?.id === r.id && conferma.tipo === 'ignora' && (
+                <div className="riquadro-conferma" style={{ flexBasis: '100%' }}>
+                  <span>Ignorare la richiesta di {r.nome}? Non diventerà un preventivo.</span>
+                  <div className="bottoni"><button className="pericolo" onClick={() => ignoraRichiesta(r.id)}>Ignora la richiesta</button><button onClick={() => setConferma(null)}>Annulla</button></div>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -187,12 +198,32 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
                     <a className="mini" href={`${url}&download=1`} target="_blank" rel="noopener">PDF</a>
                     {p.ospiteTelefono && <a className="mini coral" href={waUrl(p)} target="_blank" rel="noopener">💬 WhatsApp</a>}
                     {puoModificare && p.stato === 'Bozza' && <button className="mini" disabled={busy === p.id} onClick={() => azione(p.id, 'stato-preventivo', 'Inviato')}>→ Inviato</button>}
-                    {puoModificare && (p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini coral" disabled={busy === p.id} onClick={() => { if (confirm(`Convertire ${p.codice} in prenotazione?\n\nSi crea una prenotazione Diretta con gli stessi dati (${p.alloggio}, ${dataIt(p.checkin)}→${dataIt(p.checkout)}, ${p.numeroOspiti} ospiti, ${eur(Number(p.totale))}), si bloccano le date e il preventivo diventa accettato e non più modificabile.`)) azione(p.id, 'accetta-preventivo'); }}>✓ Converti in prenotazione</button>}
-                    {puoModificare && <button className="mini" disabled={busy === p.id} onClick={() => { if (confirm(`Creare una nuova versione di ${p.codice}? Si crea una copia in Bozza con un codice nuovo${p.stato === 'Accettato' ? '; quello accettato resta com\'è' : ''}.`)) azione(p.id, 'nuova-versione-preventivo'); }}>📝 Nuova versione</button>}
-                    {puoModificare && (p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini" disabled={busy === p.id} onClick={() => azione(p.id, 'stato-preventivo', 'Rifiutato')}>✕</button>}
-                    {puoModificare && p.stato !== 'Accettato' && <button className="mini" disabled={busy === p.id} onClick={() => { if (confirm(`Eliminare il preventivo ${p.codice}? Resta 30 giorni nel cestino.`)) azione(p.id, 'elimina-preventivo'); }}>🗑 Elimina</button>}
+                    {puoModificare && (p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini coral" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'converti', canale: 'Diretto' })}>✓ Converti in prenotazione</button>}
+                    {puoModificare && <button className="mini" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'versione' })}>📝 Nuova versione</button>}
+                    {puoModificare && (p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'rifiuta' })}>✕ Rifiuta</button>}
+                    {ruoloTitolare && puoModificare && p.stato !== 'Accettato' && <button className="mini" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'elimina' })}>🗑 Elimina</button>}
                   </span>
                 </div>
+                {conferma?.id === p.id && (
+                  <div className="riquadro-conferma">
+                    {conferma.tipo === 'converti' && <>
+                      <span>Convertire <b>{p.codice}</b> in prenotazione? Si crea con gli stessi dati ({p.alloggio}, {dataIt(p.checkin)}→{dataIt(p.checkout)}, {nottiTesto(notti(p.checkin, p.checkout))}, {p.numeroOspiti} ospiti, {eur(Number(p.totale))}), si bloccano le date e il preventivo diventa accettato e non più modificabile.</span>
+                      <label className="campo"><span className="campo-tit">Canale della prenotazione</span>
+                        <select value={conferma.canale ?? 'Diretto'} onChange={(e) => setConferma({ ...conferma, canale: e.target.value })}>{CANALI_SCELTA.map((c) => <option key={c}>{c}</option>)}</select>
+                      </label>
+                    </>}
+                    {conferma.tipo === 'versione' && <span>Creare una nuova versione di <b>{p.codice}</b>? Si crea una copia in Bozza con un codice nuovo{p.stato === 'Accettato' ? '; quello accettato resta com\'è' : ''}.</span>}
+                    {conferma.tipo === 'rifiuta' && <span>Segnare <b>{p.codice}</b> come rifiutato dall&apos;ospite?</span>}
+                    {conferma.tipo === 'elimina' && <span>Eliminare il preventivo <b>{p.codice}</b>? Resta 30 giorni nel cestino.</span>}
+                    <div className="bottoni">
+                      {conferma.tipo === 'converti' && <button className="pericolo" disabled={busy === p.id} onClick={() => azione(p.id, 'accetta-preventivo', undefined, conferma.canale)}>Converti in prenotazione</button>}
+                      {conferma.tipo === 'versione' && <button className="pericolo" disabled={busy === p.id} onClick={() => azione(p.id, 'nuova-versione-preventivo')}>Crea la nuova versione</button>}
+                      {conferma.tipo === 'rifiuta' && <button className="pericolo" disabled={busy === p.id} onClick={() => azione(p.id, 'stato-preventivo', 'Rifiutato')}>Segna rifiutato</button>}
+                      {conferma.tipo === 'elimina' && <button className="pericolo" disabled={busy === p.id} onClick={() => azione(p.id, 'elimina-preventivo')}>Elimina il preventivo</button>}
+                      <button onClick={() => setConferma(null)}>Annulla</button>
+                    </div>
+                  </div>
+                )}
                 {(p.differenze ?? []).length > 0 && (
                   <div className="err" style={{ margin: '2px 0 6px 8px' }}>
                     <b>⚠️ La prenotazione non coincide più col preventivo:</b>

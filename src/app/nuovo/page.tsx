@@ -203,6 +203,10 @@ export default function Nuovo() {
     }
   }
 
+  // Un foglio alla volta: aprirne uno chiude gli altri (prima il preventivo copriva la prenotazione).
+  function apriNuovaPren() { setPreventivo(false); setPrenSel(null); setNuovaPren(true); }
+  function apriPreventivo() { setNuovaPren(false); setPrenSel(null); setPreventivo(true); }
+
   async function carica() {
     const d = await (await fetch('/api/nuovo/dati')).json();
     if (d.ok) {
@@ -324,8 +328,8 @@ export default function Nuovo() {
         <>
         {sess.puoModificare && (
           <div className="azionirapide">
-            <button className="add" onClick={() => setNuovaPren(true)}>＋ Nuova prenotazione</button>
-            <button className="add" onClick={() => setPreventivo(true)}>📄 Nuovo preventivo</button>
+            <button className="add" onClick={apriNuovaPren}>＋ Nuova prenotazione</button>
+            <button className="add" onClick={apriPreventivo}>📄 Nuovo preventivo</button>
           </div>
         )}
         <SezioneOggi
@@ -394,8 +398,8 @@ export default function Nuovo() {
 
       {tab === 'link' && <LinkUtiliBox link={dati.linkUtili ?? []} puoModificare={sess.puoModificare} onCambiato={carica} />}
 
-      {tab === 'documenti' && <Documenti sezione="preventivi" preventivi={dati.preventivi ?? []} documenti={dati.documenti ?? []} richieste={dati.richieste ?? []} ospiti={dati.ospiti} puoModificare={sess.puoModificare} ruoloTitolare={sess.ruolo === 'Titolare'} onCambiato={carica} onNuovoPreventivo={() => setPreventivo(true)} />}
-      {tab === 'documentiospiti' && <Documenti sezione="documenti" preventivi={dati.preventivi ?? []} documenti={dati.documenti ?? []} richieste={dati.richieste ?? []} ospiti={dati.ospiti} puoModificare={sess.puoModificare} ruoloTitolare={sess.ruolo === 'Titolare'} onCambiato={carica} onNuovoPreventivo={() => setPreventivo(true)} />}
+      {tab === 'documenti' && <Documenti sezione="preventivi" preventivi={dati.preventivi ?? []} documenti={dati.documenti ?? []} richieste={dati.richieste ?? []} ospiti={dati.ospiti} puoModificare={sess.puoModificare} ruoloTitolare={sess.ruolo === 'Titolare'} onCambiato={carica} onNuovoPreventivo={apriPreventivo} onApriPrenotazione={(id) => setIdDaAprire(id)} />}
+      {tab === 'documentiospiti' && <Documenti sezione="documenti" preventivi={dati.preventivi ?? []} documenti={dati.documenti ?? []} richieste={dati.richieste ?? []} ospiti={dati.ospiti} puoModificare={sess.puoModificare} ruoloTitolare={sess.ruolo === 'Titolare'} onCambiato={carica} onNuovoPreventivo={apriPreventivo} onApriPrenotazione={(id) => setIdDaAprire(id)} />}
 
       {tab === 'guida' && <Guida />}
 
@@ -426,8 +430,8 @@ export default function Nuovo() {
             <div className="cardhead">
               <h2>Prenotazioni <small>({lista.length}{lista.length !== dati.prenotazioni.length ? ` di ${dati.prenotazioni.length}` : ''})</small></h2>
               {sess.puoModificare && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button className="add" onClick={() => setPreventivo(true)}>📄 Nuovo preventivo</button>
-                <button className="add" onClick={() => setNuovaPren(true)}>＋ Nuova prenotazione</button>
+                <button className="add" onClick={apriPreventivo}>📄 Nuovo preventivo</button>
+                <button className="add" onClick={apriNuovaPren}>＋ Nuova prenotazione</button>
               </div>}
             </div>
             <div className={'filtri' + (filtriAperti ? '' : ' chiuso')}>
@@ -629,10 +633,10 @@ export default function Nuovo() {
         onClose={() => { setPrenSel(null); setPrenSelAzione(null); }}
         onSalvato={async () => { setPrenSel(null); setPrenSelAzione(null); await carica(); }} />}
       {nuovaPren && <FormPrenotazione alloggi={dati.alloggi} ospiti={dati.ospiti}
-        onClose={() => setNuovaPren(false)} onSalvato={async () => { setNuovaPren(false); await carica(); }} />}
+        onClose={() => setNuovaPren(false)} onSalvato={async (id) => { setNuovaPren(false); await carica(); if (id) setIdDaAprire(id); }} />}
       {modale && <FormModale titolo={modale.titolo} campi={modale.campi} iniziali={modale.iniziali}
         onInvia={inviaModale} onClose={() => setModale(null)} />}
-      {preventivo && <FormPreventivo alloggi={dati.alloggi} ospiti={dati.ospiti} onClose={() => setPreventivo(false)} onSalvato={async () => { setPreventivo(false); await carica(); setTab('documenti'); }} />}
+      {preventivo && <FormPreventivo alloggi={dati.alloggi} ospiti={dati.ospiti} onClose={() => setPreventivo(false)} onSalvato={async () => { setPreventivo(false); await carica(); }} onVaiPreventivi={() => setTab('documenti')} />}
       {sinfoniaImm && <SinfoniaBox immobileId={sinfoniaImm} oggi={oggi} onClose={() => setSinfoniaImm(null)} />}
       {calAlloggio && <CalendariBox alloggio={calAlloggio} onClose={() => setCalAlloggio(null)} />}
     </div>
