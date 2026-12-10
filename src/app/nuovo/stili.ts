@@ -553,4 +553,34 @@ html[data-theme="dark"] .cal-sticky{background:#211F1C !important;}
   .drawer{height:100dvh;max-height:100dvh;}
   .cal-agenda-riga small{color:var(--ink-muted);}
 }
+
+/* ── 10/12/2026: correzioni dal telefono ── */
+.campo{display:flex;flex-direction:column;gap:4px;}
+.campo-tit{font-size:12px;font-weight:600;color:var(--ink-muted);}
+.cerca-ospite{display:flex;flex-direction:column;gap:6px;}
+.cerca-ospite.scelto{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;}
+.cerca-ospite.scelto .mini{margin-left:auto;}
+.cerca-ospite-lista{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+.cerca-ospite-lista button{text-align:left;padding:10px 12px;min-height:44px;border:none;border-top:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;}
+.cerca-ospite-lista button:first-child{border-top:none;}
+.cerca-ospite-lista small.empty{padding:10px 12px;}
+.azioni-colonna{display:flex;gap:8px;flex-wrap:wrap;}
+.riquadro-conferma{margin:8px 0;padding:12px;border:1.5px solid var(--coral);border-radius:12px;background:var(--coral-soft);display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--ink);}
+.riquadro-conferma .bottoni{display:flex;gap:8px;flex-wrap:wrap;}
+.riquadro-conferma .bottoni button{min-height:44px;padding:0 16px;border-radius:100px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink);}
+.riquadro-conferma .bottoni button.pericolo{background:#E5484D;border-color:#E5484D;color:#fff;}
+.riquadro-conferma select{min-height:44px;}
+.riquadro-errore{margin:8px 0;padding:12px;border:1.5px solid #E5484D;border-radius:12px;background:#E5484D14;color:var(--ink);font-size:14px;}
+.modal,.modal .form{min-width:0;overflow-x:clip;}
+.modal .form input,.modal .form select,.modal .form textarea{max-width:100%;min-width:0;box-sizing:border-box;}
+.modal .form :is(input,select,textarea){scroll-margin-bottom:140px;}
+.modal .form{padding-bottom:8px;}
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
+  .modalactions.in-colonna{flex-direction:column;align-items:stretch;}
+  .modalactions.in-colonna>*{flex:none;width:100%;white-space:normal;}
+  .azioni-colonna{flex-direction:column;align-items:stretch;}
+  .azioni-colonna>*{min-height:48px;display:flex;align-items:center;justify-content:center;}
+  .riquadro-conferma .bottoni{flex-direction:column;}
+  .riquadro-conferma .bottoni button{width:100%;}
+}
 `;

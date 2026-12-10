@@ -5,6 +5,7 @@ import { CANALI_SCELTA, canaleConIncasso } from '@/lib/canali';
 import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
 import { MQ_TELEFONO, SCH_VUOTA, api, dataIt, eur, leggiImporto as leggiImportoTesto, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
+import { CercaOspite } from './cercaOspite';
 
 /** "120,50" e "120.50" sono lo stesso importo: la tastiera italiana mette la virgola. */
 // Importi scritti o incollati ("120,50", "1.471,00 €", "€ 1,471.00"): stessa lettura dei preventivi (utilita.ts). Vuoto o illeggibile = NaN.
@@ -442,7 +443,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
 }
 
 export function FormPrenotazione({ alloggi, ospiti, onClose, onSalvato }: {
-  alloggi: Alloggio[]; ospiti: Ospite[]; onClose: () => void; onSalvato: () => void;
+  alloggi: Alloggio[]; ospiti: Ospite[]; onClose: () => void; onSalvato: (idCreata?: string) => void;
 }) {
   const [f, setF] = useState({
     alloggioId: alloggi[0]?.id ?? '', ospiteId: '', ospiteNome: '', ospiteCognome: '', ospiteTelefono: '',
@@ -499,7 +500,7 @@ export function FormPrenotazione({ alloggi, ospiti, onClose, onSalvato }: {
     if (!Number.isFinite(lordo)) { setErr('L\'importo lordo non è un numero. Puoi usare la virgola.'); return; }
     setBusy(true); setErr('');
     try {
-      await api('crea-prenotazione', {
+      const creata = await api('crea-prenotazione', {
         dati: {
           alloggioId: f.alloggioId,
           ...(nuovoOspite ? { ospiteNome: f.ospiteNome, ospiteCognome: f.ospiteCognome, ospiteTelefono: f.ospiteTelefono } : { ospiteId: f.ospiteId }),
@@ -507,8 +508,8 @@ export function FormPrenotazione({ alloggi, ospiti, onClose, onSalvato }: {
           canale: f.canale, lordo, codiceConfermaCanale: f.codiceConfermaCanale, note: f.note,
           regimePrenotazione: f.regime, regimeMotivo: f.regimeMotivo,
         },
-      });
-      onSalvato();
+      }) as { id?: string } | undefined;
+      onSalvato(creata?.id);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); } finally { setBusy(false); }
   }
 
@@ -521,12 +522,7 @@ export function FormPrenotazione({ alloggi, ospiti, onClose, onSalvato }: {
           {compatto && <p className="sub" style={{ margin: 0 }}><b>Passo {passo} di 2</b> · {passo === 1 ? 'ospite e date' : 'prezzo e dettagli'}</p>}
           {(!compatto || passo === 1) && <>
           <label>Alloggio<select value={f.alloggioId} onChange={(e) => setF({ ...f, alloggioId: e.target.value })}>{alloggi.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
-          <label>Ospite
-            <select value={f.ospiteId} onChange={(e) => setF({ ...f, ospiteId: e.target.value })}>
-              <option value="">— nuovo ospite —</option>
-              {ospiti.map((o) => <option key={o.id} value={o.id}>{o.cognome} {o.nome}</option>)}
-            </select>
-          </label>
+          <div className="campo"><span className="campo-tit">Ospite</span><CercaOspite ospiti={ospiti} valore={f.ospiteId} onScegli={(id) => setF({ ...f, ospiteId: id })} /></div>
           {nuovoOspite && <>
             <label>Nome<input value={f.ospiteNome} autoComplete="given-name" autoCapitalize="words" onChange={(e) => setF({ ...f, ospiteNome: e.target.value })} /></label>
             <label>Cognome<input value={f.ospiteCognome} autoComplete="family-name" autoCapitalize="words" onChange={(e) => setF({ ...f, ospiteCognome: e.target.value })} /></label>

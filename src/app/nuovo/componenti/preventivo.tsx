@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import type { Alloggio, Ospite } from '../tipi';
 import { api, dataIt, eur, leggiImporto, nottiTesto } from '../utilita';
+import { CercaOspite, nomeCompleto } from './cercaOspite';
 
-export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { alloggi: Alloggio[]; ospiti: Ospite[]; onClose: () => void; onSalvato: () => Promise<void> }) {
+export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato, onVaiPreventivi }: { alloggi: Alloggio[]; ospiti: Ospite[]; onClose: () => void; onSalvato: () => Promise<void>; onVaiPreventivi?: () => void }) {
   const [f, setF] = useState({ alloggioId: alloggi[0]?.id ?? '', ospiteId: '', checkin: '', checkout: '', ospiti: '2', prezzoNotte: '', prezzo: '', sconto: '', scontoTipo: 'euro', cliente: '', tel: '', ore: '24', note: '' });
   const [vediAnteprima, setVediAnteprima] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -12,7 +13,7 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
 
   function scegliOspite(id: string) {
     const o = ospiti.find((x) => x.id === id);
-    setF((s) => ({ ...s, ospiteId: id, cliente: o ? `${o.nome} ${o.cognome}`.trim() : s.cliente, tel: o?.telefono ?? s.tel }));
+    setF((s) => ({ ...s, ospiteId: id, cliente: o ? nomeCompleto(o) : (id ? s.cliente : ''), tel: o?.telefono ?? s.tel }));
   }
 
   const nnotti = f.checkin && f.checkout ? Math.max(0, Math.round((Date.parse(f.checkout) - Date.parse(f.checkin)) / 864e5)) : 0;
@@ -55,7 +56,9 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
   const nomeAlloggio = alloggi.find((a) => a.id === f.alloggioId)?.nome ?? '';
   const telPulito = f.tel.replace(/[^\d]/g, '');
   const saluto = new Date().getHours() < 14 ? 'Buongiorno' : 'Buonasera';
-  const primoNome = f.cliente ? f.cliente.trim().split(/\s+/)[0] : '';
+  // Il saluto usa il nome di battesimo: quello dell'anagrafica se l'ospite è scelto, altrimenti la prima parola di "Nome Cognome".
+  const ospiteScelto = ospiti.find((o) => o.id === f.ospiteId);
+  const primoNome = ospiteScelto ? ospiteScelto.nome.trim() : f.cliente ? f.cliente.trim().split(/\s+/)[0] : '';
   // WhatsApp (link wa.me gratuito) non permette di allegare un file: l'unico modo di far
   // arrivare il PDF insieme al messaggio è mettere il link diretto nel testo — l'ospite lo apre
   // con un tap, Raffaele non deve allegare nulla a mano. Un vero allegato nativo richiederebbe
@@ -73,9 +76,8 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
       `Per qualsiasi dubbio scrivimi pure qui.`,
     ].join('\n');
   }
-  const waUrl = `https://wa.me/${telPulito.length >= 9 ? (telPulito.length === 10 ? '39' + telPulito : telPulito) : ''}?text=${encodeURIComponent(buildMsgWa())}`;
 
-  const [salvato, setSalvato] = useState<{ waUrl: string } | null>(null);
+  const [salvato, setSalvato] = useState<{ waUrl: string | null } | null>(null);
   const chiudi = () => { if (salvato) void onSalvato(); else onClose(); };
 
   async function salva() {
@@ -97,10 +99,8 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
       if (telPulito.length >= 9) {
         const pdfUrl = `${window.location.origin}/api/nuovo/documento?tipo=preventivo&id=${creato.id}`;
         setSalvato({ waUrl: `https://wa.me/${telPulito.length === 10 ? '39' + telPulito : telPulito}?text=${encodeURIComponent(buildMsgWa(pdfUrl))}` });
-        setBusy(false);
-        return;
-      }
-      await onSalvato();
+      } else setSalvato({ waUrl: null });
+      setBusy(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e)); setBusy(false);
     }
@@ -113,10 +113,7 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
         <h2>Preventivo</h2>
         <div className="form">
           <label>Alloggio<select value={f.alloggioId} onChange={(e) => setF({ ...f, alloggioId: e.target.value })}>{alloggi.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
-          <label>Ospite<select value={f.ospiteId} onChange={(e) => scegliOspite(e.target.value)}>
-            <option value="">— nuovo, scrivo sotto —</option>
-            {ospiti.map((o) => <option key={o.id} value={o.id}>{o.cognome} {o.nome}</option>)}
-          </select></label>
+          <div className="campo"><span className="campo-tit">Ospite</span><CercaOspite ospiti={ospiti} valore={f.ospiteId} onScegli={scegliOspite} /></div>
           <label>Check-in<input type="date" value={f.checkin} onChange={(e) => setF({ ...f, checkin: e.target.value })} /></label>
           <label>Check-out<input type="date" value={f.checkout} onChange={(e) => setF({ ...f, checkout: e.target.value })} /></label>
           {nnotti > 0 && <p className="sub">= {nottiTesto(nnotti)}</p>}
@@ -133,10 +130,10 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
             </div>
           </label>
           {totLordo > 0 && <p className="sub">{scontoEuro > 0 ? `Totale scontato: ${eur(totFinale)}  (sconto −${eur(scontoEuro)})` : `Totale: ${eur(totFinale)}`}</p>}
-          <label>Nome cliente<input value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} /></label>
+          <label>Nome e cognome cliente<input placeholder="Nome Cognome" autoCapitalize="words" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} /></label>
           <label>Telefono cliente <span style={{ fontWeight: 400 }}>(per WhatsApp)</span><input type="tel" inputMode="tel" placeholder="es. 333 1234567" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} /></label>
           <label>Ore per confermare <span style={{ fontWeight: 400 }}>(blocco alloggio)</span><input type="number" min="1" value={f.ore} onChange={(e) => setF({ ...f, ore: e.target.value })} /></label>
-          <label>Note<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+          <label>Note<textarea rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
         </div>
         {pronto && vediAnteprima && (
           <div style={{ marginTop: 12 }}>
@@ -147,25 +144,27 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato }: { allogg
         {err && <p className="err">{err}</p>}
         {salvato && (
           <div style={{ margin: '12px 0', padding: 12, border: '1px solid #1FAA6E55', borderRadius: 10, background: '#1FAA6E11' }}>
-            <b>✅ Preventivo salvato nei documenti.</b>
-            <p className="empty" style={{ margin: '4px 0 10px' }}>Premi qui sotto: si apre WhatsApp col messaggio già scritto e il link al PDF dentro, ti resta solo da premere Invia.</p>
-            <a className="add" href={salvato.waUrl} target="_blank" rel="noopener" style={{ textDecoration: 'none', display: 'inline-block' }}>💬 Apri WhatsApp</a>
-            <button style={{ marginLeft: 8 }} onClick={() => void onSalvato()}>Fine</button>
+            <b>✅ Preventivo salvato nei Preventivi.</b>
+            {salvato.waUrl && <p className="empty" style={{ margin: '4px 0 10px' }}>Premi qui sotto: si apre WhatsApp col messaggio già scritto e il link al PDF dentro, ti resta solo da premere Invia.</p>}
+            <div className="azioni-colonna">
+              {salvato.waUrl && <a className="add" href={salvato.waUrl} target="_blank" rel="noopener" style={{ textDecoration: 'none', textAlign: 'center' }}>💬 Apri WhatsApp</a>}
+              {onVaiPreventivi && <button onClick={async () => { await onSalvato(); onVaiPreventivi(); }}>Vai ai preventivi</button>}
+              <button onClick={() => void onSalvato()}>Fine</button>
+            </div>
           </div>
         )}
-        {!salvato && <div className="modalactions">
+        {!salvato && <div className="modalactions in-colonna">
           {pronto
             ? <button className="add" onClick={() => setVediAnteprima((v) => !v)}>{vediAnteprima ? 'Nascondi anteprima' : '👁 Anteprima'}</button>
             : <button className="add" disabled>Compila i campi</button>}
           {pronto && <button className="add" onClick={salva} disabled={busy}>{busy ? 'salvo…' : telPulito.length >= 9 ? '💾 Salva e prepara WhatsApp' : '💾 Salva nei documenti'}</button>}
-          {pronto && telPulito.length >= 9 && <a className="sync" href={waUrl} target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>💬 Riapri WhatsApp</a>}
           <button onClick={onClose}>Chiudi</button>
         </div>}
         {pronto && (
           <p className="empty" style={{ marginTop: 6 }}>
             {telPulito.length >= 9
-              ? 'Salvando compare il pulsante per aprire WhatsApp col messaggio già scritto e il link al PDF già dentro: ti resta solo da premere Invia. Lo trovi anche dopo nella scheda Documenti.'
-              : 'Salvando lo trovi nella scheda Preventivi, con anteprima e "Converti in prenotazione". Aggiungi il telefono per aprire WhatsApp in automatico.'}
+              ? 'Salvando compare il pulsante per aprire WhatsApp col messaggio già scritto e il link al PDF già dentro: ti resta solo da premere Invia. Lo trovi anche dopo nei Preventivi.'
+              : 'Salvando lo trovi nei Preventivi, con anteprima e "Converti in prenotazione" (lì scegli anche il canale). Aggiungi il telefono per aprire WhatsApp col PDF.'}
           </p>
         )}
       </div>
