@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Alloggio, Blocco, Dati, EventoLoc, LinkUtile, Prenotazione, PrezzoPer } from '../tipi';
-import { CANALE_COLOR, api, creaBlocco, dataIt, eur, mancanoDocumenti, notti, nottiTesto, rimuoviBloccoApi } from '../utilita';
+import { CANALE_COLOR, api, creaBlocco, dataIt, eur, eTelefono, mancanoDocumenti, notti, nottiTesto, rimuoviBloccoApi } from '../utilita';
 
 export function SezioneCalendario({ dati, attive, oggi, onSel, puoModificare, titolare = false, onCambiato }: {
   dati: Dati; attive: Prenotazione[]; oggi: string; onSel: (p: Prenotazione) => void; puoModificare: boolean; titolare?: boolean; onCambiato: () => Promise<void>;
@@ -279,7 +279,7 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
   prenotazioni: Prenotazione[]; alloggi: Alloggio[]; oggi: string; onSel: (p: Prenotazione) => void; eventi?: EventoLoc[]; prezzi?: PrezzoPer[];
   blocchi?: Blocco[]; puoModificare?: boolean; onCambiato?: () => Promise<void>; conflitti?: ConflittoCal[];
 }) {
-  const [vista, setVista] = useState<'mese' | 'settimana' | 'agenda'>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 'agenda' : 'mese'));
+  const [vista, setVista] = useState<'mese' | 'settimana' | 'agenda'>(() => (eTelefono() ? 'agenda' : 'mese'));
   const [offset, setOffset] = useState(0);
   const [larg, setLarg] = useState(0);
   const [largScorri, setLargScorri] = useState(0);
@@ -319,7 +319,7 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
   }, [oggi, offset, vista]);
 
   const stretto = larg > 0 && larg < 640;
-  const fissa = stretto ? 84 : 160;
+  const fissa = stretto ? 104 : 160; // sul telefono il nome va su due righe, intero
   // Settimana: i 7 giorni occupano esattamente la larghezza dell'area che scorre (misurata), quindi niente giorni tagliati nemmeno a 390 px.
   // Mese: celle da 40 px con scorrimento fluido.
   const CELL = vista === 'mese' ? 40 : Math.max(30, Math.floor(((largScorri || 600) - fissa) / 7));
@@ -409,7 +409,7 @@ export function Calendario({ prenotazioni, alloggi, oggi, onSel, eventi = [], pr
       {ap && anteprima && typeof document !== 'undefined' && createPortal(
       <>
       <div className="cal-veil" onClick={() => setAnteprima(null)} />
-      <div className="cal-anteprima" style={typeof window !== 'undefined' && window.innerWidth < 640 ? undefined : { left: Math.min(Math.max(8, anteprima.x), (typeof window !== 'undefined' ? window.innerWidth : 900) - 268), top: anteprima.y }}
+      <div className="cal-anteprima" style={eTelefono() ? undefined : { left: Math.min(Math.max(8, anteprima.x), (typeof window !== 'undefined' ? window.innerWidth : 900) - 268), top: anteprima.y }}
           onClick={(e) => e.stopPropagation()} onMouseLeave={() => { if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) return; setAnteprima(null); }}>
           <button className="cal-chiudi" onClick={() => setAnteprima(null)} aria-label="Chiudi">✕</button>
           <b className="cal-ap-nome">{ap.ospite}</b>

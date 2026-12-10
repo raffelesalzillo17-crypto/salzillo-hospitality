@@ -8,6 +8,10 @@ export const eur = (n: number) => {
 
 export const neg = (n: number) => (n > 0.005 ? '−' : '') + eur(n);
 
+/** Quando il gestionale usa il layout da telefono: deve coincidere con le @media di stili.ts. */
+export const MQ_TELEFONO = '(max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px)';
+export const eTelefono = () => typeof window !== 'undefined' && !!window.matchMedia?.(MQ_TELEFONO).matches;
+
 export const dataIt = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
 
 export const CANALE_COLOR: Record<string, string> = {

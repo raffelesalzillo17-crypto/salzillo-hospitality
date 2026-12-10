@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { CANALI_SCELTA, canaleConIncasso } from '@/lib/canali';
 import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
-import { SCH_VUOTA, api, dataIt, eur, leggiImporto as leggiImportoTesto, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
+import { MQ_TELEFONO, SCH_VUOTA, api, dataIt, eur, leggiImporto as leggiImportoTesto, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
 
 /** "120,50" e "120.50" sono lo stesso importo: la tastiera italiana mette la virgola. */
 // Importi scritti o incollati ("120,50", "1.471,00 €", "€ 1,471.00"): stessa lettura dei preventivi (utilita.ts). Vuoto o illeggibile = NaN.
@@ -456,7 +456,7 @@ export function FormPrenotazione({ alloggi, ospiti, onClose, onSalvato }: {
   const [passo, setPasso] = useState(1);
   const [compatto, setCompatto] = useState(false);
   useEffect(() => {
-    const q = window.matchMedia('(max-width: 640px)');
+    const q = window.matchMedia(MQ_TELEFONO);
     const aggiorna = () => setCompatto(q.matches);
     aggiorna();
     q.addEventListener('change', aggiorna);

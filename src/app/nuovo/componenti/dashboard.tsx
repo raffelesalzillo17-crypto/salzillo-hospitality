@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ArrivoAdempimento, Dati, Prenotazione } from '../tipi';
-import { CANALE_COLOR, dataIt, eur, notti, nottiTesto } from '../utilita';
+import { CANALE_COLOR, MQ_TELEFONO, dataIt, eur, notti, nottiTesto } from '../utilita';
 
 // ── Dashboard (punto 7 delle richieste, 23/11/2026) ───────────────────────────────────────
 // Riepilogo di tutti gli immobili con indicatori etichettati, e "Cosa manca" diviso in blocchi.
@@ -47,7 +47,7 @@ export function RiepilogoDashboard({ dati, oggi, ruoloTitolare }: { dati: Dati; 
 
   const dett = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (window.matchMedia('(max-width: 640px)').matches && dett.current) dett.current.open = false;
+    if (window.matchMedia(MQ_TELEFONO).matches && dett.current) dett.current.open = false;
   }, []);
 
   return (

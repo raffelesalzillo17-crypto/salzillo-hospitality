@@ -95,16 +95,16 @@ button{cursor:pointer;font-family:inherit}
 .calvista{margin-left:auto;display:flex;gap:4px;}
 .calhead .calvista button{width:auto;padding:0 12px;font-size:12px;font-weight:700;}
 .calhead .calvista button.on{background:var(--coral-soft);color:var(--coral);border-color:var(--coral);}
-.cal-scorri{flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+.cal-scorri{flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;overflow-y:clip;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
 .cal-day.mon,.cal-cell.mon{border-left:2px solid var(--ink-muted);}
 .cal-avviso{background:#E5484D14;border:1px solid #E5484D66;color:var(--ink);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px;}
 .cal-hint{position:absolute;left:6px;top:-1px;z-index:6;background:var(--coral);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:0 0 8px 8px;white-space:nowrap;}
 .cal-hint button{background:#fff3;border:none;color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;font-size:11px;}
 .cal-anteprima{position:fixed;z-index:50;width:260px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px #0004;font-size:12.5px;display:flex;flex-direction:column;gap:4px;}
-@media (max-width:640px){.cal-room{font-size:12px;padding:0 6px;color:var(--ink);}.calhead h2{font-size:15px;}}
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){.cal-room{font-size:12px;padding:0 6px;color:var(--ink);}.calhead h2{font-size:15px;}}
 .cal2col{display:flex;align-items:flex-start;min-width:0;}
 .cal-fixed{flex:none;width:160px;}
-.cal{display:grid;position:relative;font-size:12px;}
+.cal{display:grid;position:relative;font-size:12px;width:max-content;} /* larga quanto le colonne: altrimenti i nomi sticky non possono seguire lo scorrimento */
 .cal-corner{height:38px;background:var(--surface);border-bottom:1px solid var(--line);border-right:1px solid var(--line);}
 .cal-day{text-align:center;padding:4px 0;height:38px;box-sizing:border-box;border-bottom:1px solid var(--line);border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;line-height:1.1;}
 .cal-day.we{background:var(--coral-soft);}
@@ -112,7 +112,7 @@ button{cursor:pointer;font-family:inherit}
 .cal-day small{font-size:10px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.02em;}
 .cal-day.today small{color:#fff;}
 .cal-room{background:var(--surface);font-weight:700;font-size:12px;padding:0 8px;display:flex;align-items:center;border-bottom:1px solid var(--line);border-right:1px solid var(--line);height:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);}
-.cal-track{position:relative;height:46px;border-bottom:1px solid var(--line);display:flex;}
+.cal-track{position:relative;z-index:0;height:46px;border-bottom:1px solid var(--line);display:flex;}
 .cal-cell{border-left:1px solid var(--line);height:100%;flex:none;position:relative;}
 .cal-cell.selectable{cursor:pointer;}
 .cal-cell.selectable:hover{background:var(--coral-soft);}
@@ -205,7 +205,7 @@ button{cursor:pointer;font-family:inherit}
 .docrow .azioni{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;}
 .mini{font-size:12px;font-weight:700;padding:5px 10px;border-radius:100px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;}
 .mini.coral{border-color:var(--coral);background:var(--coral-soft);color:var(--coral);}
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   .tabs{display:none;}
   .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));}
   .bottomnav button{flex:1;border:none;background:none;color:var(--ink-muted);font-size:11px;font-weight:700;padding:6px 2px;}
@@ -226,6 +226,7 @@ button{cursor:pointer;font-family:inherit}
   .topright .hint{text-align:right;}
 }
 
+/* Telefono = schermo stretto, oppure tocco fino a 1024 px (iPad verticale) o alto meno di 500 px (iPhone orizzontale). Stessa regola in utilita.ts (MQ_TELEFONO). */
 /* ── Stile "vetro liquido" (opzionale, anteprima): si accende dal pulsante 💧 in alto. Non cambia niente finché non lo scegli. ── */
 html[data-stile="glass"]{
   --glass-fill:rgba(255,255,255,.52); --glass-fill-strong:rgba(255,255,255,.7); --glass-edge:rgba(255,255,255,.75); --glass-shadow:rgba(60,40,30,.18);
@@ -286,7 +287,7 @@ html[data-stile="glass"] .tbl.full tbody tr:hover{background:rgba(255,255,255,.3
 html[data-stile="glass"] .chip{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);}
 html[data-stile="glass"] .cal-bar{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -8px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);}
 html[data-stile="glass"] details.guidavoce{border-top-color:var(--line);}
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   html[data-stile="glass"] .bottomnav{
     left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:26px;border:1px solid var(--glass-edge);
     background:var(--glass-fill-strong);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
@@ -302,7 +303,7 @@ html[data-stile="glass"] details.guidavoce{border-top-color:var(--line);}
 .tbl td.num,.tbl th.num,.tbl .strong{white-space:nowrap;overflow-wrap:normal;}
 .btnfiltri{display:none;}
 .velo{display:none;}
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   html{-webkit-text-size-adjust:100%;}
   .wrap{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow-x:clip;}
   .card{padding:14px;}
@@ -358,15 +359,18 @@ html[data-stile="glass"] details.guidavoce{border-top-color:var(--line);}
   h2{overflow-wrap:anywhere;}
 }
 html[data-stile="glass"] .modal{border-radius:26px 26px 0 0;}
-@media (min-width:641px){ html[data-stile="glass"] .modal{border-radius:28px;} }
+@media (min-width:641px) and (pointer:fine), (min-width:1025px) and (min-height:501px){ html[data-stile="glass"] .modal{border-radius:28px;} }
 
 /* ── Menu laterale di vetro (24/11/2026): su telefono al posto della barra in basso ── */
 .hamb{display:none;}
 .drawer{position:fixed;top:0;left:0;bottom:0;z-index:60;width:min(86vw,330px);display:flex;flex-direction:column;
   padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
   background:var(--surface);border-right:1px solid var(--line);box-shadow:24px 0 60px -24px rgba(0,0,0,.55);
-  transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;}
-.drawer.aperto{transform:none;visibility:visible;}
+  transform:translateX(calc(-100% - 32px));visibility:hidden;pointer-events:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;}
+/* Chiuso: fuori di 32 px oltre la sua larghezza, così né l'ombra né il vetro lasciano uno spicchio a sinistra (Safari). */
+.drawer.aperto{transform:none;visibility:visible;pointer-events:auto;}
+/* iPad orizzontale: le sezioni su una riga che scorre, non su più righe di pillole. */
+@media (pointer:coarse) and (min-width:1025px){.tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px;}.tabs::-webkit-scrollbar{display:none;}.tabs button{flex:none;}}
 .velo{position:fixed;inset:0;z-index:59;display:block;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity .25s;}
 .velo.aperto{opacity:1;pointer-events:auto;}
 .drawerhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 6px 12px;}
@@ -385,7 +389,7 @@ html[data-stile="glass"] .drawer{background:var(--glass-fill-strong);-webkit-bac
   border-right:1px solid var(--glass-edge);border-radius:0 30px 30px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),24px 0 70px -24px var(--glass-shadow);}
 html[data-stile="glass"] .velo{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
 html[data-stile="glass"] .drawerx{background:var(--glass-fill);border-color:var(--glass-edge);}
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   .tabs,.bottomnav,.altromenu{display:none !important;}
   .hamb{display:inline-flex;flex:none;align-items:center;justify-content:center;width:46px;height:46px;border-radius:15px;border:1px solid var(--line);background:var(--surface);font-size:20px;color:var(--ink);}
   html[data-stile="glass"] .hamb{background:var(--glass-fill);border-color:var(--glass-edge);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);}
@@ -405,7 +409,7 @@ html[data-stile="glass"] .drawerx{background:var(--glass-fill);border-color:var(
 }
 
 /* ── Rifiniture telefono (24/11/2026) ── */
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   .subtabs{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
   .subtabs::-webkit-scrollbar{display:none;}
   .subtabs button{flex:none;min-height:44px;min-width:44px;padding:6px 12px;}
@@ -434,7 +438,7 @@ html[data-stile="glass"][data-theme="dark"]{--glass-modal:rgba(30,26,25,.9);}
 html[data-stile="glass"] .modal{background:var(--glass-modal);}
 
 /* Moduli su telefono: il messaggio d'errore sta sempre visibile sopra i pulsanti (prima finiva sotto la barra fissa e non si vedeva) */
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   .modal{display:flex;flex-direction:column;}
   .modal .err{order:97;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:3;margin:8px -14px 0;padding:12px 14px;border-radius:0;
     background:color-mix(in srgb,#E5484D 18%,var(--glass-modal,var(--surface)));border-top:1px solid rgba(229,72,77,.5);font-weight:700;}
@@ -444,7 +448,7 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 
 /* Anteprima della prenotazione nel calendario: su telefono è un pannello dal basso, leggibile e con un pulsante grande (prima era un riquadro piccolo che usciva dallo schermo) */
 .cal-veil,.cal-chiudi{display:none;}
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   .cal-veil{display:block;position:fixed;inset:0;z-index:69;background:rgba(0,0,0,.35);}
   .cal-anteprima,html[data-stile="glass"] .cal-anteprima{position:fixed;left:0 !important;right:0;top:auto !important;bottom:0;width:auto;max-height:80dvh;overflow-x:hidden;overflow-y:auto;z-index:70;
     padding:26px 18px calc(20px + env(safe-area-inset-bottom));gap:12px;font-size:15px;line-height:1.35;border-radius:26px 26px 0 0;border-width:1px 0 0;
@@ -460,7 +464,7 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 .piede-pren{gap:16px;}
 .menu-altro{display:flex;flex-direction:column;gap:16px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);}
 .menu-ancora{position:absolute;right:8px;bottom:calc(100% + 8px);margin-top:0;min-width:min(280px,92vw);z-index:5;box-shadow:0 12px 32px rgba(0,0,0,.18);}
-@media (min-width:641px){.piede-pren{position:relative;}}
+@media (min-width:641px) and (pointer:fine), (min-width:1025px) and (min-height:501px){.piede-pren{position:relative;}}
 .voce-pericolo{background:none;border:none;color:#E5484D;font-weight:700;font-size:16px;text-align:left;min-height:44px;padding:10px 4px;}
 .conferma-canc{margin-top:12px;padding:12px;border:1px solid #E5484D55;border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
 .conferma-canc p{margin:0;}
@@ -478,13 +482,18 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 .oggi-sotto{font-size:13px;margin:10px 0 2px;}
 .azioni-riga{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;}
 /* Nomi degli alloggi nella stessa griglia delle caselle (10/12/2026): stessa riga = sempre allineati; restano fermi a sinistra mentre si scorre. */
-.cal-sticky{position:sticky;left:0;z-index:4;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);}
+/* Sfondo pieno, anche col vetro: le barre che scorrono sotto la colonna non devono vedersi attraverso il nome. */
+.cal-sticky{position:sticky;left:0;z-index:4;background:#fff !important;}
+html[data-theme="dark"] .cal-sticky{background:#211F1C !important;}
+@media (prefers-color-scheme: dark){ html:not([data-theme="light"]) .cal-sticky{background:#211F1C !important;} }
+/* Le barre sono <button>: non prendono l'area minima da 44 px dei bottoni sul telefono, restano alte 32 e centrate nella riga da 46. */
+.cal-bar{min-height:0 !important;min-width:0 !important;height:32px !important;top:7px;}
 .cal-room,.cal-corner{min-width:0;}
 .cal-room-btn{width:100%;border:none;border-radius:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);cursor:pointer;text-align:left;gap:4px;font-family:inherit;}
 .cal-room-btn i{margin-left:auto;font-style:normal;font-size:11px;opacity:.45;}
 .cal-room-btn:hover,.cal-room-btn:focus-visible{background:var(--coral-soft);}
 .cal-room-btn:hover i{opacity:1;}
-@media (max-width:640px){.cal-room-btn i{display:none;}}
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){.cal-room-btn i{display:none;}.cal-room{white-space:normal;line-height:1.15;text-overflow:clip;overflow-wrap:normal;word-break:normal;}}
 .cal-agenda-riga{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;width:100%;min-height:48px;padding:8px 2px;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;font-size:15px;}
 .cal-agenda-riga b{flex:1 1 120px;}
 .cal-agenda-riga span{font-weight:700;}
@@ -499,12 +508,12 @@ html[data-stile="glass"] .modal{background:var(--glass-modal);}
 .pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;}
 .rend-bar{display:none;}
 .rend-compatto{width:100%;margin-top:8px;}
-@media (min-width:641px){
+@media (min-width:641px) and (pointer:fine), (min-width:1025px) and (min-height:501px){
   .kpi-summary{list-style:none;cursor:default;}
   .kpi-summary::-webkit-details-marker{display:none;}
   .kpi-summary{pointer-events:none;}
 }
-@media (max-width:640px){
+@media (max-width:640px), (pointer:coarse) and (max-width:1024px), (pointer:coarse) and (max-height:500px){
   .solo-desktop{display:none !important;}
   .solo-mobile{display:block !important;}
   button.solo-mobile,a.solo-mobile{display:inline-flex !important;align-items:center;justify-content:center;}

@@ -23,7 +23,7 @@ import { SezioneScadenze } from './componenti/scadenze';
 import { RiepilogoDashboard, CosaManca, SezioneOggi } from './componenti/dashboard';
 import { CSS } from './stili';
 import type { Campo, Dati, Prenotazione } from './tipi';
-import { CANALE_COLOR, TAB_LABEL, TAB_URL, api, dataIt, eur, notti, nottiTesto, scaricaTabella } from './utilita';
+import { CANALE_COLOR, TAB_LABEL, TAB_URL, api, dataIt, eTelefono, eur, notti, nottiTesto, scaricaTabella } from './utilita';
 
 
 /* Gestionale Salzillo Hospitality. Il database è la fonte ufficiale dei dati (punto 16, 23/11/2026); i fogli Google sono
@@ -134,7 +134,7 @@ export default function Nuovo() {
     const alFocus = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
       if (!el || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
-      if (window.innerWidth > 640) return;
+      if (!eTelefono()) return;
       setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
     };
     document.addEventListener('focusin', alFocus);
