@@ -15,6 +15,7 @@
 - Dashboard: chi arriva o parte oggi non si ripete nei 7 giorni; «Segna arrivato» / «Annulla arrivo».
 - Rendiconti: intestazioni e righe della tabella su una riga, Filtri sempre intero, avviso che la tabella scorre.
 - Guida: tema e notifiche sul telefono stanno nel menu ☰; Canale e Notifiche spostate tra le spiegazioni.
+- Rendiconti e calendario sul telefono: il foglio Filtri e quello delle chiusure si aprono sullo schermo (col vetro liquido restavano chiusi in fondo alla scheda).
 
 ## 2026-11-25
 

@@ -573,7 +573,9 @@ function PannelloChiusure({ alloggio, oggi, prenotazioni, blocchi, onCambiato, o
     finally { setBusy(false); }
   }
 
-  return (
+  // Portale su <body>: dentro la scheda di vetro del calendario il foglio restava chiuso nella scheda.
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <div className="overlay" onClick={onClose}>
       <div className="card modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Chiusure di ${alloggio.nome}`}>
         <button className="x" onClick={onClose} aria-label="Chiudi">✕</button>
@@ -600,6 +602,7 @@ function PannelloChiusure({ alloggio, oggi, prenotazioni, blocchi, onCambiato, o
           </div>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

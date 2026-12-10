@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Anagrafica, DocumentoCaricato, Rendiconto } from '../tipi';
 import { dataIt, eur, neg } from '../utilita';
 
@@ -64,7 +65,8 @@ export function Rendiconti({ anagrafica, oggi, documenti }: { anagrafica: Anagra
           </select>
         </div>
       )}
-      {filtriAperti && (
+      {/* Portale su <body>: dentro la scheda di vetro (backdrop-filter) il foglio restava chiuso nella scheda, fuori dallo schermo. */}
+      {filtriAperti && typeof document !== 'undefined' && createPortal(
         <div className="overlay" onClick={() => setFiltriAperti(false)}>
           <div className="card modal" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="x" onClick={() => setFiltriAperti(false)} aria-label="Chiudi">✕</button>
@@ -92,7 +94,8 @@ export function Rendiconti({ anagrafica, oggi, documenti }: { anagrafica: Anagra
             </div>
             <div className="modalactions"><button type="button" className="add" onClick={() => setFiltriAperti(false)}>Applica</button></div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {caricando ? <p className="empty">Carico…</p> : !r ? <p className="empty">Nessun dato.</p> : (
         <>
