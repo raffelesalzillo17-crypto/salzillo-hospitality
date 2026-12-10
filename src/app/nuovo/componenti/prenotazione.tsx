@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { CANALI_SCELTA, canaleConIncasso } from '@/lib/canali';
 import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
-import { SCH_VUOTA, api, dataIt, eur, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
+import { SCH_VUOTA, api, dataIt, eur, leggiImporto as leggiImportoTesto, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
 
 /** "120,50" e "120.50" sono lo stesso importo: la tastiera italiana mette la virgola. */
+// Importi scritti o incollati ("120,50", "1.471,00 €", "€ 1,471.00"): stessa lettura dei preventivi (utilita.ts). Vuoto o illeggibile = NaN.
 function leggiImporto(testo: string): number {
-  return Number(testo.trim().replace(/\s/g, '').replace(',', '.'));
+  const v = leggiImportoTesto(testo);
+  return v === '' ? NaN : Number(v);
 }
 
 const TIPI_OSPITE = [['16', 'Ospite singolo'], ['17', 'Capofamiglia'], ['18', 'Capogruppo'], ['19', 'Familiare'], ['20', 'Membro gruppo']] as const;
@@ -251,9 +253,10 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
 
   async function salvaPagamento() {
     if (!pag) return;
+    if (!Number.isFinite(leggiImporto(pag.importo))) { setErr('Importo non valido: scrivi per esempio 120 o 120,50.'); return; }
     setBusy(true); setErr('');
     try {
-      await api('aggiungi-pagamento', { dati: { prenotazioneId: p.id, tipo: pag.tipo, importo: Number(pag.importo), metodo: pag.metodo } });
+      await api('aggiungi-pagamento', { dati: { prenotazioneId: p.id, tipo: pag.tipo, importo: leggiImporto(pag.importo), metodo: pag.metodo } });
       setPag(null); onSalvato();
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); } finally { setBusy(false); }
   }
@@ -261,7 +264,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
   async function salva() {
     setBusy(true); setErr('');
     try {
-      await api('aggiorna-prenotazione', { id: p.id, dati: { checkin: f.checkin, checkout: f.checkout, canale: f.canale, lordo: Number(f.lordo), numeroOspiti: Number(f.numeroOspiti) || 1, stato: f.stato, note: f.note, alloggioId: f.alloggioId, regimePrenotazione: f.regime, regimeMotivo: f.regimeMotivo } });
+      await api('aggiorna-prenotazione', { id: p.id, dati: { checkin: f.checkin, checkout: f.checkout, canale: f.canale, lordo: leggiImporto(f.lordo), numeroOspiti: Number(f.numeroOspiti) || 1, stato: f.stato, note: f.note, alloggioId: f.alloggioId, regimePrenotazione: f.regime, regimeMotivo: f.regimeMotivo } });
       onSalvato();
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); } finally { setBusy(false); }
   }
@@ -336,7 +339,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
               <div className="form" style={{ marginTop: 10, padding: 12, background: 'var(--coral-soft)', borderRadius: 10 }}>
                 <b style={{ fontSize: 13 }}>Registra un pagamento</b>
                 <label>Tipo<select value={pag.tipo} onChange={(e) => setPag({ ...pag, tipo: e.target.value })}>{['Caparra', 'Saldo', 'Rimborso'].map((t) => <option key={t}>{t}</option>)}</select></label>
-                <label>Importo €<input type="number" step="0.01" value={pag.importo} onChange={(e) => setPag({ ...pag, importo: e.target.value })} autoFocus /></label>
+                <label>Importo €<input type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" value={pag.importo} onChange={(e) => setPag({ ...pag, importo: e.target.value })} autoFocus /></label>
                 <label>Metodo<select value={pag.metodo} onChange={(e) => setPag({ ...pag, metodo: e.target.value })}>{['Bonifico', 'Contanti', 'Carta', 'Piattaforma'].map((m) => <option key={m}>{m}</option>)}</select></label>
                 <div className="modalactions">
                   <button className="add" onClick={salvaPagamento} disabled={busy || !pag.importo}>{busy ? 'salvo…' : 'Salva pagamento'}</button>
@@ -423,7 +426,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
             <label>Canale<select value={f.canale} onChange={(e) => setF({ ...f, canale: e.target.value })}>{(f.canale === 'No Tax' ? [...CANALI_SCELTA, 'No Tax'] : CANALI_SCELTA).map((c) => <option key={c}>{c}</option>)}</select></label>
             <label>Regime fiscale<select value={f.regime} onChange={(e) => setF({ ...f, regime: e.target.value })}>{REGIMI_PRENOTAZIONE.map((r) => <option key={r}>{r}</option>)}</select></label>
             {f.regime === 'Esente da tassa di soggiorno' && <label>Motivo dell'esenzione<input value={f.regimeMotivo} onChange={(e) => setF({ ...f, regimeMotivo: e.target.value })} /></label>}
-            <label>Lordo €<input type="number" step="0.01" value={f.lordo} onChange={(e) => setF({ ...f, lordo: e.target.value })} /></label>
+            <label>Lordo €<input type="text" inputMode="decimal" autoComplete="off" value={f.lordo} onChange={(e) => setF({ ...f, lordo: e.target.value })} /></label>
             <label>Stato<select value={f.stato} onChange={(e) => setF({ ...f, stato: e.target.value })}>{['Attiva', 'In attesa di conferma', 'Cancellata', 'Cancellata con penale', 'No-show'].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label>Note<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
             <div className="modalactions">
