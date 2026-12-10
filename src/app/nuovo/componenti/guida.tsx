@@ -4,7 +4,8 @@
 // Parole fisse: "Titolare" (tutto), "Operatore" (prenotazioni, calendario, ospiti); le pulizie non si tracciano più dal 10/12/2026;
 // "Canale" = da dove arriva la prenotazione; "Regime fiscale" = come viene trattata dal punto di vista delle imposte.
 
-type Voce = { titolo: string; chi?: string; righe: string[] };
+/** spiegazione: non è una pagina del menu, è un concetto spiegato (sta in un elenco a parte). */
+type Voce = { titolo: string; chi?: string; righe: string[]; spiegazione?: boolean };
 
 const SEZIONI: Voce[] = [
   { titolo: '📊 Dashboard', righe: [
@@ -26,7 +27,7 @@ const SEZIONI: Voce[] = [
     'I tasti "Excel" e "CSV" scaricano l\'elenco che stai vedendo, con i filtri attivi e il totale.',
     'Ogni prenotazione ha un indirizzo proprio: puoi aprirla direttamente da un link.',
   ] },
-  { titolo: '🏷️ Canale e regime fiscale', righe: [
+  { titolo: '🏷️ Canale e regime fiscale', spiegazione: true, righe: [
     'Il canale dice da dove arriva la prenotazione: Airbnb, Booking oppure Diretto (fuori dalle piattaforme).',
     'Il regime fiscale dice come viene trattata: Ordinario (con cedolare secca), Esente da tassa di soggiorno (con il motivo) oppure No Tax.',
     'Una prenotazione "Diretto" con regime "No Tax" è esente da ogni imposta: niente cedolare, tassa di soggiorno, Alloggiati Web né ricevuta. Restano solo le spese di pulizia e gli eventuali extra.',
@@ -55,11 +56,11 @@ const SEZIONI: Voce[] = [
     '"Per prenotazione" mostra, per ogni arrivo, lo stato di ogni messaggio: Pronto, Inviato, In programma, Bloccato (con il motivo, per esempio manca il telefono) o Non necessario.',
     '"Aggiungi i modelli pronti" crea 5 regole già scritte, spente: le accendi tu una per una.',
   ] },
-  { titolo: '🔔 Notifiche', chi: 'Titolare e operatore', righe: [
-    'Tocca "🔕 notifiche" in alto per riceverle su questo telefono o computer. Su iPhone prima aggiungi questa app alla schermata Home (Condividi → Aggiungi a Home) e riaprila da lì.',
+  { titolo: '🔔 Notifiche', chi: 'Titolare e operatore', spiegazione: true, righe: [
+    'Tocca "🔕 notifiche" per riceverle su questo telefono o computer: sul computer è in alto a destra, sul telefono apri il menu ☰ e lo trovi in fondo. Su iPhone prima aggiungi questa app alla schermata Home (Condividi → Aggiungi a Home) e riaprila da lì.',
     'Ogni mattina ricevi un riepilogo (arrivi, partenze, messaggi da mandare, scadenze vicine) e un avviso quando dai calendari arriva una prenotazione nuova, una sovrapposizione o una prenotazione sparita.',
     'Nelle notifiche non ci sono mai nomi o dati degli ospiti, solo numeri e il tipo di cosa da fare: i dettagli si vedono aprendo il gestionale.',
-    'Per spegnerle tocca di nuovo il pulsante ("🔔 notifiche"). Vale solo per il dispositivo che stai usando.',
+    'Per spegnerle tocca di nuovo lo stesso pulsante ("🔔 notifiche"). Vale solo per il dispositivo che stai usando.',
   ] },
   { titolo: '🛂 Alloggiati Web', chi: 'solo Titolare', righe: [
     'Invia le schedine alla Polizia di Stato, una per volta. Compaiono solo quelle de Il Tulipano, con canale Airbnb, Booking o Diretto e regime diverso da No Tax.',
@@ -124,8 +125,23 @@ export function Guida() {
       </div>
 
       <div className="card">
-        <h3>Le sezioni</h3>
-        {SEZIONI.map((s) => (
+        <h3>Le sezioni del menu</h3>
+        {SEZIONI.filter((s) => !s.spiegazione).map((s) => (
+          <details key={s.titolo} className="guidavoce" style={{ borderTop: '1px solid var(--line)', padding: '8px 0' }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+              {s.titolo}{s.chi ? <small className="empty"> · {s.chi}</small> : null}
+            </summary>
+            <ul className="guidalist" style={{ marginTop: 6 }}>
+              {s.righe.map((r, i) => <li key={i}>{r}</li>)}
+            </ul>
+          </details>
+        ))}
+      </div>
+
+      <div className="card">
+        <h3>Spiegazioni</h3>
+        <p className="empty" style={{ marginTop: -4 }}>Non sono pagine del menu: spiegano parole e funzioni che trovi in più sezioni.</p>
+        {SEZIONI.filter((s) => s.spiegazione).map((s) => (
           <details key={s.titolo} className="guidavoce" style={{ borderTop: '1px solid var(--line)', padding: '8px 0' }}>
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
               {s.titolo}{s.chi ? <small className="empty"> · {s.chi}</small> : null}
@@ -155,7 +171,7 @@ export function Guida() {
           <li>Il vecchio sito è spento: l&apos;indirizzo principale porta qui e il vecchio modulo non scrive più niente.</li>
           <li>Esiste un link di sola visualizzazione, senza accesso, per chi deve solo vedere il calendario (per esempio la famiglia). Chiedilo a Raffaele.</li>
         </ul>
-        <p className="empty" style={{ marginTop: 10 }}>In alto a destra c&apos;è l&apos;interruttore del tema: automatico, chiaro o scuro. Il gestionale si può installare come app dal telefono.</p>
+        <p className="empty" style={{ marginTop: 10 }}>L&apos;interruttore del tema (automatico, chiaro o scuro) sul computer è in alto a destra; sul telefono apri il menu ☰ e lo trovi in fondo, insieme alle notifiche. Il gestionale si può installare come app dal telefono.</p>
       </div>
     </div>
   );
