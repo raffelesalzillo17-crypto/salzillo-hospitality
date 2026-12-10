@@ -19,9 +19,9 @@ export async function GET(req: NextRequest) {
     const esiti = await controllaTuttiICalendari({ origine: 'automatica' });
     // Avvisi push, una sola volta per cosa (senza nomi): prenotazione nuova dai calendari, sovrapposizione, prenotazione sparita dal sito.
     for (const e of esiti) {
-      for (const i of e.importate) await avvisaUnaVolta(`importata:${e.alloggio}:${i.start}:${i.end}`, { titolo: 'Nuova prenotazione', testo: `${i.canale} · ${e.alloggio}, dal ${i.start.slice(8, 10)}/${i.start.slice(5, 7)}: da completare`, url: '/nuovo/prenotazioni', tag: 'importata' }).catch(() => {});
-      for (const k of e.conflitti) await avvisaUnaVolta(`sovrapposizione:${e.alloggio}:${k.start}:${k.end}`, { titolo: '⚠️ Sovrapposizione di date', testo: `${e.alloggio}: ${e.calendario} si accavalla con una prenotazione (dal ${k.start.slice(8, 10)}/${k.start.slice(5, 7)})`, url: '/nuovo/calendario', tag: 'sovrapposizione' }).catch(() => {});
-      for (const m of e.inPiu) await avvisaUnaVolta(`daverificare:${e.alloggio}:${m.start}:${m.end}:${m.canale}`, { titolo: 'Prenotazione da verificare', testo: `${e.alloggio}: una prenotazione non risulta più sul calendario del sito`, url: '/nuovo/prenotazioni', tag: 'daverificare' }).catch(() => {});
+      for (const i of e.importate) await avvisaUnaVolta(`importata:${e.alloggio}:${i.start}:${i.end}`, { titolo: 'Nuova prenotazione', testo: `${i.canale} · ${e.alloggio}, dal ${i.start.slice(8, 10)}/${i.start.slice(5, 7)}: da completare`, url: i.id ? `/nuovo/prenotazioni/${i.id}` : '/nuovo/prenotazioni', tag: 'importata' }).catch(() => {});
+      for (const k of e.conflitti) await avvisaUnaVolta(`sovrapposizione:${e.alloggio}:${k.start}:${k.end}`, { titolo: '⚠️ Sovrapposizione di date', testo: `${e.alloggio}: ${e.calendario} si accavalla con una prenotazione (dal ${k.start.slice(8, 10)}/${k.start.slice(5, 7)})`, url: k.prenotazioneId ? `/nuovo/prenotazioni/${k.prenotazioneId}` : '/nuovo/calendario', tag: 'sovrapposizione' }).catch(() => {});
+      for (const m of e.inPiu) await avvisaUnaVolta(`daverificare:${e.alloggio}:${m.start}:${m.end}:${m.canale}`, { titolo: 'Prenotazione da verificare', testo: `${e.alloggio}: una prenotazione non risulta più sul calendario del sito`, url: m.id ? `/nuovo/prenotazioni/${m.id}` : '/nuovo/prenotazioni', tag: 'daverificare' }).catch(() => {});
     }
     return NextResponse.json({
       ok: true, calendari: esiti.length,

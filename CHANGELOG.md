@@ -16,6 +16,7 @@
 - Rendiconti: intestazioni e righe della tabella su una riga, Filtri sempre intero, avviso che la tabella scorre.
 - Guida: tema e notifiche sul telefono stanno nel menu ☰; Canale e Notifiche spostate tra le spiegazioni.
 - Rendiconti e calendario sul telefono: il foglio Filtri e quello delle chiusure si aprono sullo schermo (col vetro liquido restavano chiusi in fondo alla scheda).
+- Notifiche: toccandole si va alla sezione giusta anche col gestionale già aperto; una prenotazione nuova, sparita o sovrapposta apre direttamente la sua scheda.
 
 ## 2026-11-25
 

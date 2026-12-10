@@ -14,13 +14,19 @@ self.addEventListener('push', (event) => {
   }));
 });
 
+// Tocco sulla notifica (10/12/2026): porta alla sezione giusta. Se il gestionale è già aperto gli si
+// chiede di cambiare pagina (postMessage: funziona anche su iPhone, dove navigate() spesso non va);
+// altrimenti si apre direttamente all'indirizzo della notifica.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/nuovo';
+  const url = new URL((event.notification.data && event.notification.data.url) || '/nuovo', self.location.origin).href;
   event.waitUntil((async () => {
     const aperte = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of aperte) {
-      if ('focus' in c) { try { await c.navigate(url); } catch { /* */ } return c.focus(); }
+    const app = aperte.find((c) => new URL(c.url).pathname.startsWith('/nuovo')) || aperte[0];
+    if (app) {
+      try { await app.focus(); } catch { /* */ }
+      app.postMessage({ tipo: 'vai', url });
+      return;
     }
     return self.clients.openWindow(url);
   })());

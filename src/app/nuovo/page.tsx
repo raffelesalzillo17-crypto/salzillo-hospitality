@@ -158,7 +158,19 @@ export default function Nuovo() {
     leggiUrl();
     setUrlPronto(true);
     window.addEventListener('popstate', leggiUrl);
-    return () => window.removeEventListener('popstate', leggiUrl);
+    // Tocco su una notifica con il gestionale già aperto: il service worker manda l'indirizzo, qui si cambia sezione.
+    const daNotifica = (e: MessageEvent) => {
+      const d = e.data as { tipo?: string; url?: string } | null;
+      if (d?.tipo !== 'vai' || !d.url) return;
+      const u = new URL(d.url, window.location.origin);
+      if (u.origin !== window.location.origin || !u.pathname.startsWith('/nuovo')) return;
+      window.history.pushState(null, '', u.pathname + u.search);
+      leggiUrl();
+    };
+    navigator.serviceWorker?.addEventListener('message', daNotifica);
+    // il service worker si aggiorna anche sui telefoni che hanno già le notifiche attive
+    navigator.serviceWorker?.getRegistration('/sw.js').then((r) => r?.update()).catch(() => {});
+    return () => { window.removeEventListener('popstate', leggiUrl); navigator.serviceWorker?.removeEventListener('message', daNotifica); };
   }, []);
 
   // aperta da un link: appena i dati ci sono, apre la scheda di quella prenotazione

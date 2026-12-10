@@ -98,10 +98,10 @@ export async function leggiTokenIcal(alloggioId: string): Promise<string | null>
 
 export type EsitoControllo = {
   alloggio: string; calendario: string; eventiLetti: number;
-  importate: { start: string; end: string; canale: string }[]; // create ora come segnaposto (prima mancavano da noi)
+  importate: { start: string; end: string; canale: string; id?: string }[]; // create ora come segnaposto (prima mancavano da noi)
   mancano: { start: string; end: string; summary: string }[];   // sull'OTA ma non da noi, e non importabili
-  inPiu: { start: string; end: string; ospite: string; canale: string }[]; // da noi ma sparite dal feed → "da verificare"
-  conflitti: { start: string; end: string; tipo: string; motivo: string }[];
+  inPiu: { start: string; end: string; ospite: string; canale: string; id?: string }[]; // da noi ma sparite dal feed → "da verificare"
+  conflitti: { start: string; end: string; tipo: string; motivo: string; prenotazioneId?: string }[];
   feedVuoto?: boolean;
   errore?: string;
 };
@@ -165,12 +165,12 @@ export async function controllaCalendariAlloggio(alloggioId: string, opz: Opzion
         const canaleOta = c.nome === 'Booking' || c.nome === 'Airbnb' ? c.nome : null;
         if (opz.importa !== false && canaleOta && importabile(b, canaleOta) && !(await eraGiaScartata(alloggioId, canaleOta, b.start, b.end))) {
           try {
-            await creaPrenotazione({
+            const creata = await creaPrenotazione({
               alloggioId, ospiteNome: 'Ospite', ospiteCognome: `${canaleOta} (da completare)`,
               checkin: b.start, checkout: b.end, canale: canaleOta, lordo: 0, stato: 'In attesa di conferma',
               note: `${NOTA_IMPORT_ICAL} — solo date dal calendario ${canaleOta} (${b.summary || 'senza titolo'}). Completare ospite e importo.`,
             });
-            esito.importate.push({ start: b.start, end: b.end, canale: canaleOta });
+            esito.importate.push({ start: b.start, end: b.end, canale: canaleOta, id: creata?.id });
             continue;
           } catch { /* ripiego: si segnala soltanto */ }
         }
@@ -183,7 +183,7 @@ export async function controllaCalendariAlloggio(alloggioId: string, opz: Opzion
       for (const k of analisi.conflitti) {
         await db.insert(conflittiCalendario).values({ alloggio_id: alloggioId, calendario: c.nome, ota_dal: k.ota.start, ota_al: k.ota.end, prenotazione_id: k.prenotazioneId, tipo: k.tipo, motivo: k.motivo })
           .onConflictDoUpdate({ target: [conflittiCalendario.alloggio_id, conflittiCalendario.calendario, conflittiCalendario.ota_dal, conflittiCalendario.ota_al, conflittiCalendario.prenotazione_id], set: { risolto_il: null, motivo: k.motivo, tipo: k.tipo } });
-        esito.conflitti.push({ start: k.ota.start, end: k.ota.end, tipo: k.tipo, motivo: k.motivo });
+        esito.conflitti.push({ start: k.ota.start, end: k.ota.end, tipo: k.tipo, motivo: k.motivo, prenotazioneId: k.prenotazioneId });
       }
       const aperti = await db.select({ id: conflittiCalendario.id, dal: conflittiCalendario.ota_dal, al: conflittiCalendario.ota_al, pren: conflittiCalendario.prenotazione_id })
         .from(conflittiCalendario).where(and(eq(conflittiCalendario.alloggio_id, alloggioId), eq(conflittiCalendario.calendario, c.nome), isNull(conflittiCalendario.risolto_il)));
@@ -193,7 +193,7 @@ export async function controllaCalendariAlloggio(alloggioId: string, opz: Opzion
       for (const p of analisi.sparite) {
         await db.update(prenotazioni).set({ da_verificare: true, da_verificare_motivo: `${PREFISSO_SPARITA} ${c.nome} (controllo del ${itBreve(new Date())})`, aggiornato_il: new Date() }).where(eq(prenotazioni.id, p.id));
         const r = righe.find((x) => x.id === p.id);
-        esito.inPiu.push({ start: p.checkin, end: p.checkout, ospite: r ? `${r.nome} ${r.cognome}`.trim() : '', canale: p.canale });
+        esito.inPiu.push({ start: p.checkin, end: p.checkout, ospite: r ? `${r.nome} ${r.cognome}`.trim() : '', canale: p.canale, id: p.id });
         nSparite++;
       }
       for (const p of analisi.riapparse) await db.update(prenotazioni).set({ da_verificare: false, da_verificare_motivo: null, aggiornato_il: new Date() }).where(eq(prenotazioni.id, p.id));
