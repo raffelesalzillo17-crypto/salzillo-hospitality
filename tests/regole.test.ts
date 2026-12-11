@@ -214,11 +214,13 @@ describe('digest: blocco promemoria', () => {
   it('nessuna attività: nessun blocco', () => {
     expect(formattaBloccoPromemoria([])).toBeNull();
   });
-  it('messaggio ospite: nome, alloggio, arrivo e link WhatsApp', () => {
-    const t = formattaBloccoPromemoria([vista()])!;
+  it('messaggio ospite: nome, alloggio, arrivo, stato con giorno e ora, link che registra l\'apertura', () => {
+    const t = formattaBloccoPromemoria([vista()], 8, new Date('2026-10-23T09:00:00Z'))!;
     expect(t).toContain('📋 *Promemoria da fare* (1)');
     expect(t).toContain('*Carmen Rossi* — Il Tulipano, arrivo 24/10');
-    expect(t).toContain('[💬 Apri WhatsApp](https://wa.me/393331234567?text=');
+    expect(t).toContain('Preparato 23/10 alle 10:00');
+    expect(t).toContain('[💬 Apri WhatsApp](https://salzillo-hospitality.vercel.app/api/nuovo/apri-whatsapp?tipo=attivita&id=T1)');
+    expect(formattaBloccoPromemoria([vista()], 8, new Date('2026-10-22T09:00:00Z'))!).toContain('si prepara 23/10 alle 10:00');
   });
   it('il link non contiene caratteri che rompono il Markdown di Telegram', () => {
     const url = vista().linkWhatsapp!;

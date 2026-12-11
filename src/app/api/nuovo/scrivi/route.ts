@@ -3,8 +3,9 @@ import { anteprimaNoTax, applicaNoTax } from '@/lib/db/migrazioneNoTax';
 import { richiediSessione } from '@/lib/db/auth';
 import * as M from '@/lib/db/mutations';
 import { risolviSchedinaAmbigua } from '@/lib/alloggiatiInvio';
-import { aggiornaRegola, creaRegola, eliminaRegola, installaModelliPredefiniti, riconcilia, segnaAttivita } from '@/lib/db/regole';
+import { aggiornaRegola, convertiRegolaInFase, faseAttivita, creaRegola, eliminaRegola, installaModelliPredefiniti, riconcilia, segnaAttivita } from '@/lib/db/regole';
 import { registra, ripristinaDalCestino } from '@/lib/db/registro';
+import { preparaConferma, preparaPreventivo, segnaConferma, segnaPreventivoWhatsappAperto } from '@/lib/db/messaggiOspite';
 import { controllaCondivisioneDrive } from '@/lib/controlloDrive';
 import { proposteConservazione, applicaConservazione } from '@/lib/conservazione';
 import { cercaDuplicatiScadenze, chiudiNonApplicabile, completaScadenzaConStorico, riapriScadenza, unisciScadenze } from '@/lib/db/scadenzeGestione';
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic';
 // contratti, regole), NON vede documenti completi né password WiFi (mascherati alla fonte). Addetto pulizie = solo
 // "conferma-pulizia" (controllato sotto) e riceve soltanto i dati delle pulizie. "cancella-prenotazione" resta
 // all'operatore: è un annullamento di stato (con conferma e nel registro), non un'eliminazione del record.
-const SOLO_TITOLARE = new Set([
+const SOLO_TITOLARE = new Set(['converti-regola-in-fase',
   'invita-collaboratore', 'link-accesso', 'imposta-permesso', 'attiva-utente', 'elimina-persona',
   'elimina-ospite', 'elimina-proprietario', 'elimina-immobile', 'elimina-alloggio', 'elimina-preventivo', 'elimina-pulizia',
   'cancella-evento', 'cancella-link-utile', 'cancella-prezzo',
@@ -43,7 +44,7 @@ const SOLO_TITOLARE = new Set([
   'anteprima-estratto', 'importa-spese', 'elimina-spesa', 'crea-spesa-ricorrente', 'imposta-spesa-ricorrente', 'elimina-spesa-ricorrente', 'genera-spese-ricorrenti',
 ]);
 // Azioni che non cambiano nulla (solo calcoli): non finiscono nel registro.
-const NON_REGISTRARE = new Set(['anteprima-importi', 'proposte-conservazione', 'cerca-problemi-ospiti', 'anteprima-estratto', 'cerca-duplicati-scadenze', 'anteprima-no-tax']);
+const NON_REGISTRARE = new Set(['converti-regola-in-fase', 'prepara-conferma', 'prepara-preventivo', 'anteprima-importi', 'proposte-conservazione', 'cerca-problemi-ospiti', 'anteprima-estratto', 'cerca-duplicati-scadenze', 'anteprima-no-tax']);
 
 // Dopo queste azioni le prenotazioni cambiano: i promemoria si riallineano (best-effort).
 const CAMBIANO_PRENOTAZIONI = new Set(['crea-prenotazione', 'aggiorna-prenotazione', 'cancella-prenotazione', 'accetta-preventivo', 'aggiungi-pagamento', 'applica-no-tax']);
@@ -151,15 +152,36 @@ export async function POST(req: NextRequest) {
         r = await risolviSchedinaAmbigua(id!, dati.esito === 'Inviata' ? 'Inviata' : 'Da inviare'); break;
       case 'segna-attivita': {
         const stato = String(dati.stato);
-        if (stato !== 'Fatta' && stato !== 'Saltata' && stato !== 'Da fare') throw new Error('Stato non valido');
+        if (stato !== 'Fatta' && stato !== 'Saltata' && stato !== 'Da fare' && stato !== 'WhatsApp aperto') throw new Error('Stato non valido');
+        // Pacchetto B: le istruzioni di check-in (dati di accesso) le vede e le gestisce solo il Titolare: chi non può
+        // leggerne il testo non può nemmeno segnarle aperte o inviate.
+        if (sess.ruolo !== 'Titolare' && (await faseAttivita(id!)) === 'istruzioni') {
+          return NextResponse.json({ ok: false, error: 'Le istruzioni di check-in le gestisce solo il Titolare' }, { status: 403 });
+        }
         r = await segnaAttivita(id!, stato); break;
       }
+      // Pacchetto B: conferma all'ospite (testo dal modulo unico, stato reale) e apertura WhatsApp del preventivo.
+      // Nessun invio da qui: si prepara il testo e si registra ciò che Raffaele dichiara.
+      case 'prepara-conferma': r = await preparaConferma(id!, req.nextUrl.origin, new Date(), dati.soloLettura === true); break;
+      case 'segna-conferma': {
+        const a = String(dati.azione);
+        if (a !== 'whatsapp-aperto' && a !== 'inviato' && a !== 'annulla-invio') throw new Error('Azione non valida');
+        r = await segnaConferma(id!, a); break;
+      }
+      case 'segna-preventivo-whatsapp': r = await segnaPreventivoWhatsappAperto(id!); break;
+      case 'prepara-preventivo': r = await preparaPreventivo(id!, req.nextUrl.origin); break;
       case 'crea-regola': r = await creaRegola(dati as Parameters<typeof creaRegola>[0]); break;
       case 'aggiorna-regola': r = await aggiornaRegola(id!, dati); break;
       case 'elimina-regola': r = await eliminaRegola(id!); break;
       case 'anteprima-no-tax': r = await anteprimaNoTax(); break;
       case 'applica-no-tax': r = await applicaNoTax(Array.isArray(dati.scelte) ? (dati.scelte as { id: string; canale: string }[]) : []); break;
       case 'installa-modelli-regole': r = await installaModelliPredefiniti(); break;
+      // Pacchetto B: la vecchia regola diventa la fase nuova sulla stessa riga (si registra da sola, col testo di prima).
+      case 'converti-regola-in-fase': {
+        const f = String(dati.fase);
+        if (f !== 'istruzioni' && f !== 'recensione') throw new Error('Fase non valida');
+        r = await convertiRegolaInFase(f, sess); break;
+      }
       default:
         return NextResponse.json({ ok: false, error: `Azione sconosciuta: ${azione}` }, { status: 400 });
     }

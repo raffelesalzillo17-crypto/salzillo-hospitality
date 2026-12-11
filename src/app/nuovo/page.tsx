@@ -591,11 +591,26 @@ export default function Nuovo() {
                       { k: 'trasmetteRegione', label: 'Trasmette al portale regionale', tipo: 'checkbox' },
                       { k: 'impostaSoggiornoComune', label: 'Tassa di soggiorno — comune' },
                       { k: 'impostaSoggiornoImporto', label: 'Tassa di soggiorno — € per persona a notte', tipo: 'number' },
+                      { k: 'impostaSoggiornoMaxNotti', label: 'Tassa di soggiorno — massimo notti tassate (vuoto o 0 = nessun tetto)', tipo: 'number', svuotabile: true },
+                      // Pacchetto B: dati usati nei messaggi agli ospiti (riga omessa se il campo è vuoto)
+                      { k: 'emoji', label: 'Emoji dell\'alloggio', svuotabile: true },
+                      { k: 'haSelfCheckin', label: 'Self check-in (altrimenti consegna delle chiavi con referente)', tipo: 'checkbox' },
+                      { k: 'istruzioniAccesso', label: 'Istruzioni di accesso (self check-in)', tipo: 'textarea', svuotabile: true },
+                      { k: 'referenteCheckin', label: 'Referente check-in: solo nome e modalità di consegna chiavi, senza numeri', svuotabile: true },
+                      { k: 'parcheggio', label: 'Parcheggio', svuotabile: true },
+                      { k: 'messaggioGuida', label: 'Informazioni brevi per i messaggi (es. durante il soggiorno)', tipo: 'textarea', svuotabile: true },
+                      { k: 'checkinGuideUrl', label: 'Link guida check-in (https://…)', svuotabile: true },
+                      { k: 'infoGuideUrl', label: 'Link guida completa (https://…)', svuotabile: true },
+                      { k: 'linkRecensione', label: 'Link recensione di questo alloggio (https://…; vuoto = nessuna richiesta)', svuotabile: true },
                     ], iniziali: {
                       nome: a.nome, regimeFiscale: a.regime_fiscale, costoPulizia: a.costo_pulizia, attivo: a.attivo,
                       wifiSsid: a.wifi_ssid, wifiPassword: '', trasmetteAlloggiati: a.trasmette_alloggiati,
                       trasmetteRegione: a.trasmette_regione, impostaSoggiornoComune: a.imposta_soggiorno_comune,
                       impostaSoggiornoImporto: a.imposta_soggiorno_importo, checklistPulizie: a.checklist_pulizie ?? '',
+                      impostaSoggiornoMaxNotti: a.imposta_soggiorno_max_notti ?? '', emoji: a.emoji ?? '', haSelfCheckin: a.ha_self_checkin,
+                      istruzioniAccesso: a.istruzioni_accesso ?? '', referenteCheckin: a.referente_checkin ?? '', parcheggio: a.parcheggio ?? '',
+                      messaggioGuida: a.messaggio_guida ?? '', checkinGuideUrl: a.checkin_guide_url ?? '', infoGuideUrl: a.info_guide_url ?? '',
+                      linkRecensione: a.link_recensione ?? '',
                     } })} style={{ cursor: sess.ruolo === 'Titolare' ? 'pointer' : 'default' }}>
                       <b>{a.emoji} {a.nome}</b>
                       <span className="chip" style={{ background: a.regime_fiscale === 'Con cedolare' ? '#1FAA6E22' : '#8C7BD822', color: a.regime_fiscale === 'Con cedolare' ? '#1FAA6E' : '#8C7BD8' }}>{a.regime_fiscale === 'Con cedolare' ? 'con cedolare secca' : 'senza cedolare'}</span>
@@ -640,6 +655,7 @@ export default function Nuovo() {
       )}
 
       {prenSel && <DettaglioPrenotazione p={dati.prenotazioni.find((x) => x.id === prenSel.id) ?? prenSel} alloggi={dati.alloggi} puoModificare={sess.puoModificare} puoVedereDocumenti={sess.ruolo === 'Titolare'}
+        recensioneDalMotore={(dati.fasiMotore ?? []).includes('recensione')}
         onCambiato={carica}
         apriPagamentoSubito={prenSelAzione === 'pagamento'}
         onClose={() => { setPrenSel(null); setPrenSelAzione(null); }}

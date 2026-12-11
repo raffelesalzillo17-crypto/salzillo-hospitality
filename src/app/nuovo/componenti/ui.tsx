@@ -58,6 +58,8 @@ export function FormModale({ titolo, campi, iniziali = {}, onInvia, onClose }: {
               const out: Record<string, unknown> = {};
               for (const c of campi) {
                 const raw = v[c.k];
+                // svuotabile (Pacchetto B): un campo lasciato vuoto si cancella davvero invece di restare com'era
+                if (c.svuotabile && raw === '') { out[c.k] = ''; continue; }
                 out[c.k] = c.tipo === 'number' ? (raw === '' ? undefined : Number(raw)) : raw === '' ? undefined : raw;
               }
               await onInvia(out);

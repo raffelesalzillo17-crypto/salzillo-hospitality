@@ -47,6 +47,10 @@ export type AlloggioDb = {
   trasmette_alloggiati: boolean; trasmette_regione: boolean;
   imposta_soggiorno_comune: string | null; imposta_soggiorno_importo: string;
   checklist_pulizie?: string | null;
+  // Pacchetto B: campi dei messaggi agli ospiti (letti dal database, modificabili dal Titolare in Immobili)
+  imposta_soggiorno_max_notti?: number | null; ha_self_checkin?: boolean; messaggio_guida?: string | null;
+  checkin_guide_url?: string | null; info_guide_url?: string | null; link_recensione?: string | null;
+  istruzioni_accesso?: string | null; parcheggio?: string | null; referente_checkin?: string | null;
 };
 
 export type Anagrafica = {
@@ -122,6 +126,8 @@ export type Dati = {
   blocchi?: { id: string; alloggioId: string; alloggio: string; checkin: string; checkout: string; nota: string | null }[];
   linkUtili?: LinkUtile[];
   promemoria?: Promemoria;
+  /** Pacchetto B: fasi dei messaggi gestite dal motore delle regole (le vecchie funzioni spariscono solo dopo). */
+  fasiMotore?: string[];
   /** Solo Titolare: registro delle azioni e cestino (punto 5, 23/11/2026). */
   adempimentiAvvisi?: ArrivoAdempimento[];
   /** Sovrapposizioni rilevate dalla sincronizzazione dei calendari (punto 2): avviso nel Calendario. */
@@ -158,7 +164,9 @@ export type Rendiconto = {
   };
 };
 
-export type Campo = { k: string; label: string; tipo?: 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'textarea'; opzioni?: { v: string; t: string }[]; req?: boolean };
+export type Campo = { k: string; label: string; tipo?: 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'textarea'; opzioni?: { v: string; t: string }[]; req?: boolean;
+  /** Se lasciato vuoto si invia '' (= cancella il valore salvato) invece di non cambiarlo. */
+  svuotabile?: boolean };
 
 // ── Tema chiaro/scuro ──────────────────────────────────────────────────────
 export type Tema = 'auto' | 'light' | 'dark';
@@ -181,19 +189,28 @@ export type TabelleAll = { stati: { codice: string; nome: string }[]; comuni: { 
 export type AttivitaPromemoria = {
   id: string; regolaId: string; regola: string; azione: string; alloggio: string; checkin: string; checkout: string;
   ospite: string; scadenza: string; stato: string; testo: string; linkWhatsapp: string | null; fattaIl: string | null;
+  /** Pacchetto B: stato reale dell'invio e fase del messaggio. */
+  statoInvio?: string; fase?: string | null; whatsappApertoIl?: string | null; prenotazioneId?: string | null; preparataIl?: string | null;
 };
 export type RegolaPromemoria = {
   id: string; nome: string; attiva: boolean; evento: string; offsetGiorni: number; ora: string;
   azione: string; modello: string; alloggioId: string | null; canale: string | null; minNotti: number | null;
   condizione?: string | null;
+  fase?: string | null;
 };
 /** Punto 11: stato di ogni messaggio previsto, per prenotazione. */
 export type RigaMessaggioPrenotazione = {
   regolaId: string; regola: string; azione: string; stato: 'Pronto' | 'Inviato' | 'In programma' | 'Bloccato' | 'Non necessario' | 'Saltato';
   motivo?: string; attivitaId?: string; testo?: string; scadenza?: string; linkWhatsapp?: string | null; linkEmail?: string | null;
+  statoInvio?: string; fase?: string | null;
 };
 export type PromemoriaPrenotazione = {
   prenotazioneId: string; ospite: string; alloggio: string; checkin: string; checkout: string; canale: string;
   telefono: string | null; email: string | null; righe: RigaMessaggioPrenotazione[];
 };
-export type Promemoria = { aperte: AttivitaPromemoria[]; chiuse: AttivitaPromemoria[]; regole: RegolaPromemoria[]; perPrenotazione?: PromemoriaPrenotazione[] };
+/** Pacchetto B: conferma preparata all'attivazione e non ancora inviata. */
+export type ConfermaDaInviare = {
+  prenotazioneId: string; ospite: string; alloggio: string; checkin: string; checkout: string; canale: string;
+  stato: string; preparataIl: string; waApertoIl: string | null; haTelefono: boolean; inviataVersionePrecedente: boolean;
+};
+export type Promemoria = { aperte: AttivitaPromemoria[]; chiuse: AttivitaPromemoria[]; regole: RegolaPromemoria[]; perPrenotazione?: PromemoriaPrenotazione[]; conferme?: ConfermaDaInviare[] };

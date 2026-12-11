@@ -8,7 +8,7 @@ const promemoria: Promemoria = {
   aperte: [{
     id: 'T1', regolaId: 'R1', regola: 'Link ospite il giorno prima dell\'arrivo', azione: 'Messaggio ospite',
     alloggio: 'Il Tulipano', checkin: '2026-10-24', checkout: '2026-10-25', ospite: 'Carmen Rossi',
-    scadenza: '2099-10-23T08:00:00.000Z', stato: 'Da fare', testo: 'Ecco tutto quello che ti serve',
+    scadenza: '2020-10-23T08:00:00.000Z', stato: 'Da fare', testo: 'Ecco tutto quello che ti serve',
     linkWhatsapp: 'https://wa.me/393331234567?text=Ciao', fattaIl: null,
   }, {
     id: 'T2', regolaId: 'R1', regola: 'Link ospite', azione: 'Messaggio ospite',
@@ -45,6 +45,21 @@ describe('PromemoriaBox (disegno)', () => {
     expect(html).toContain('solo Il Tulipano');
     expect(html).toContain('da 2 notti');
     expect(html).toContain('disattivata');
+  });
+  it('Pacchetto B: messaggio non ancora pronto = niente WhatsApp, solo "si prepara il…"', () => {
+    const futuro: Promemoria = { ...promemoria, aperte: [{ ...promemoria.aperte[0], id: 'T9', scadenza: '2099-10-23T08:00:00.000Z' }] };
+    const h = renderToString(<PromemoriaBox promemoria={futuro} alloggi={alloggi} puoModificare ruoloTitolare onCambiato={async () => {}} />);
+    expect(h).toContain('si prepara il');
+    expect(h).not.toContain('https://wa.me/393331234567');
+  });
+  it('Pacchetto B: le conferme preparate e non inviate compaiono con stato e ora di preparazione', () => {
+    const conConferme: Promemoria = { ...promemoria, conferme: [{ prenotazioneId: 'P1', ospite: 'Ospite Finto', alloggio: 'Il Tulipano', checkin: '2026-12-20', checkout: '2026-12-22',
+      canale: 'Diretto', stato: 'Preparato', preparataIl: '2026-12-11T09:30:00.000Z', waApertoIl: null, haTelefono: true, inviataVersionePrecedente: false }] };
+    const h = renderToString(<PromemoriaBox promemoria={conConferme} alloggi={alloggi} puoModificare ruoloTitolare onCambiato={async () => {}} />);
+    expect(h).toContain('Conferme da inviare');
+    expect(h).toContain('Ospite Finto');
+    expect(h).toContain('Preparato');
+    expect(h).toContain('preparata il');
   });
   it('il collaboratore (non titolare) non vede i comandi sulle regole', () => {
     const h = renderToString(<PromemoriaBox promemoria={promemoria} alloggi={alloggi} puoModificare ruoloTitolare={false} onCambiato={async () => {}} />);

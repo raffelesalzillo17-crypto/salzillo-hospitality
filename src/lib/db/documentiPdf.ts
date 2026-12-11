@@ -11,6 +11,7 @@ import { getDb } from './index';
 import { prenotazioni, ospiti, alloggi, immobili, proprietari, contrattiGestione } from './schema';
 import { LOGO_SALZILLO_PNG_BASE64 } from './logoSalzillo';
 import { preventivoPerPdf } from './queries';
+import { rigaCancellazionePreventivo } from '../messaggiOspite';
 
 const CORAL = rgb(1, 0.353, 0.373);
 const INK = rgb(0.11, 0.11, 0.12);
@@ -191,8 +192,9 @@ export async function pdfPreventivo(opts: {
   if (opts.note) { f.nl(4); for (const l of spezza(opts.note, 95)) { f.t(l, 50, 9, false, MUTED); f.nl(12); } }
   f.nl(10); f.riga(); f.nl(14);
   f.t('Condizioni di cancellazione', 50, 9, true); f.nl(13);
+  // Pacchetto B: regola delle 48 ore dal modulo unico (la condizione definitiva si stabilisce alla conferma).
   for (const l of [
-    'Cancellazione gratuita fino a 48 ore prima del check-in: rimborso completo.',
+    ...spezza(rigaCancellazionePreventivo(opts.checkin, new Date()), 95),
     "Entro le 48 ore prima del check-in, o in caso di mancato arrivo, l'importo non e' rimborsabile.",
   ]) { f.t(l, 50, 9, false, MUTED); f.nl(12); }
   f.nl(10);

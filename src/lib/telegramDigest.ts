@@ -10,6 +10,7 @@ import { google } from 'googleapis';
 import { gmailClientBnb } from './gmailAuth';
 import { leggiPrenotazioni } from './prenotazioni';
 import { getStruttura } from './strutture';
+import { fasiGestiteDalMotore, URL_GESTIONALE } from './db/regole';
 import { leggiPulizieDb, leggiPreventiviDb, leggiEventiLocaliDb } from './db/queries';
 import { schedineInScadenza } from './alloggiatiInvio';
 import { controllaTuttiICalendari } from './db/ical';
@@ -48,6 +49,14 @@ function parseItDate(d: string): Date | null {
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
+
+
+// ── Check-in e check-out di oggi ───────────────────────────────────────────────
+// Pacchetto B (11/12/2026). Finché la fase corrispondente NON è attiva nel motore delle regole, restano i
+// blocchi di prima (guida di check-in e richiesta di recensione con il link WhatsApp), invariati: non si
+// toglie una funzione prima che quella nuova la sostituisca. Quando la fase istruzioni (o recensione) è
+// attiva, il blocco diventa un riepilogo operativo senza testi per gli ospiti, con il collegamento ai
+// Promemoria del gestionale, dove il messaggio si prepara una volta sola e con lo stato reale dell'invio.
 function toWaNumber(raw: string): string | null {
   const digits = raw.replace(/[^\d+]/g, '');
   if (!digits) return null;
@@ -64,7 +73,7 @@ function guideMessage(stanza: string): string | null {
   if (!s?.infoGuideUrl || !s.guideMessageText) return null;
   return `${s.guideMessageText}\n${s.emoji ?? ''} ${s.infoGuideUrl}`;
 }
-export async function testoCheckinOggi(): Promise<string | null> {
+async function testoCheckinOggiVecchio(): Promise<string | null> {
   const prenotazioni = await leggiPrenotazioni();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -92,7 +101,7 @@ function reviewMessage(stanza: string): string {
   }
   return `Grazie per aver soggiornato con noi! 🏡\n\nSperiamo che tutto sia andato per il meglio.\n\nSe vi va, una recensione su Google ci aiuterebbe moltissimo — bastano due minuti:\n⭐ ${link}\n\nGrazie di cuore!\n\nA presto!\nSalzillo Hospitality`;
 }
-export async function testoCheckoutOggi(): Promise<string | null> {
+async function testoCheckoutOggiVecchio(): Promise<string | null> {
   const prenotazioni = await leggiPrenotazioni();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -106,6 +115,32 @@ export async function testoCheckoutOggi(): Promise<string | null> {
     return `👤 *${b.ospite}* — ${b.stanza}\n👉 [Tocca per inviare la richiesta recensione](${link})`;
   });
   return `🌙 *Check-out di oggi*\n\n${righe.join('\n\n')}\n\nSuggerimento: mandalo stasera o domani mattina, non subito — l'ospite è ancora in viaggio.`;
+}
+
+
+const PROMEMORIA_GESTIONALE = `${URL_GESTIONALE}/nuovo/promemoria`;
+
+async function prenotazioniDelGiorno(campo: 'checkin' | 'checkout'): Promise<Booking[]> {
+  const prenotazioni = await leggiPrenotazioni();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return (prenotazioni as Booking[]).filter((b) => b.stato === 'Attiva' && (() => { const x = parseItDate(b[campo]); return x ? sameDay(x, today) : false; })());
+}
+
+export async function testoCheckinOggi(): Promise<string | null> {
+  if (!(await fasiGestiteDalMotore()).includes('istruzioni')) return testoCheckinOggiVecchio();
+  const arrivi = await prenotazioniDelGiorno('checkin');
+  if (arrivi.length === 0) return null;
+  const righe = arrivi.map((b) => `👤 *${b.ospite}* — ${b.stanza}`);
+  return `☀️ *Check-in di oggi*\n\n${righe.join('\n')}\n\nLe istruzioni di check-in si preparano e si segnano come inviate nei [Promemoria del gestionale](${PROMEMORIA_GESTIONALE}).`;
+}
+
+export async function testoCheckoutOggi(): Promise<string | null> {
+  if (!(await fasiGestiteDalMotore()).includes('recensione')) return testoCheckoutOggiVecchio();
+  const partenze = await prenotazioniDelGiorno('checkout');
+  if (partenze.length === 0) return null;
+  const righe = partenze.map((b) => `👤 *${b.ospite}* — ${b.stanza}`);
+  return `🌙 *Check-out di oggi*\n\n${righe.join('\n')}\n\nRingraziamento e richiesta di recensione arrivano nei [Promemoria del gestionale](${PROMEMORIA_GESTIONALE}) ai giorni previsti.`;
 }
 
 // ── Controllo calendari iCal (ex /api/cron/controllo-calendari) ────────────────

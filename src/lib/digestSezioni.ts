@@ -19,6 +19,7 @@ import {
 
 import { testoPostaInSospeso } from './posta';
 import { testoPromemoriaAutomatici } from './db/regole';
+import { testoConfermeDaInviare } from './db/messaggiOspite';
 
 export const SEPARATORE_BLOCCHI = '\n\n━━━━━━━━━━\n\n';
 
@@ -33,6 +34,8 @@ export async function sezioneMattina(dryRun = false): Promise<string[]> {
     // Promemoria e messaggi preparati dalle regole (src/lib/regole.ts). Se il motore ha un problema
     // non deve far saltare il resto del digest.
     testoPromemoriaAutomatici(dryRun).catch((e) => { console.error('[digest] promemoria automatici non disponibili:', e instanceof Error ? e.message : e); return null; }),
+    // Pacchetto B: conferme preparate all'attivazione e non ancora inviate (stato reale, mai inviate da qui).
+    testoConfermeDaInviare().catch((e) => { console.error('[digest] conferme da inviare non disponibili:', e instanceof Error ? e.message : e); return null; }),
   ]);
   return blocchi.filter((b): b is string => !!b);
 }

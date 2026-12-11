@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { DocumentoCaricato, Ospite, Preventivo, Richiesta } from '../tipi';
 import { CANALI_SCELTA } from '@/lib/canali';
 import { api, dataIt, eur, notti, nottiTesto } from '../utilita';
+import { PreventivoOspite } from './confermaOspite';
 
 // ── Documenti / Preventivi ─────────────────────────────────────────────────
 export function Documenti({ sezione = 'preventivi', preventivi, documenti, richieste, ospiti, puoModificare, ruoloTitolare, onCambiato, onNuovoPreventivo, onApriPrenotazione }: {
@@ -17,6 +18,8 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
   const [backfillBusy, setBackfillBusy] = useState(false);
   const [statoF, setStatoF] = useState('');
   const [apri, setApri] = useState<string | null>(null);
+  // Pacchetto B: messaggio WhatsApp del preventivo (testo unico dal server, stato reale), aperto per un preventivo alla volta.
+  const [messaggio, setMessaggio] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -83,33 +86,6 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
   const ultimaAttivita = (c: { righe: Preventivo[]; file: DocumentoCaricato[] }) =>
     Math.max(0, ...c.righe.map((p) => Date.parse(p.creatoIl)), ...c.file.map((d) => Date.parse(d.caricatoIl)));
   const cartelle = [...gruppi.values()].filter((c) => c.righe.length || c.file.length).sort((a, b) => ultimaAttivita(b) - ultimaAttivita(a));
-
-  function msgWa(p: Preventivo) {
-    const saluto = new Date().getHours() < 14 ? 'Buongiorno' : 'Buonasera';
-    const primo = (p.ospiteNome ?? '').trim();
-    const notti = Math.round((Date.parse(p.checkout) - Date.parse(p.checkin)) / 864e5);
-    const link = `${window.location.origin}/p/${p.id}`;
-    // Niente emoji "astrali" (4 byte, es. 📅💶👋) qui: Raffaele ha visto arrivare dei
-    // caratteri rotti (�) nel messaggio vero — probabile problema di codifica lungo la strada
-    // verso WhatsApp. Il grassetto e la spaziatura bastano a renderlo meno piatto senza
-    // rischiare lo stesso problema.
-    return [
-      `${saluto}${primo ? ' ' + primo : ''}! Sono Raffaele di *Salzillo Hospitality*.`,
-      ``,
-      `Ecco il tuo preventivo per *${p.alloggio}*:`,
-      `${dataIt(p.checkin)} → ${dataIt(p.checkout)} (${notti} nott${notti === 1 ? 'e' : 'i'}, ${p.numeroOspiti} ospiti)`,
-      `Totale: *${eur(Number(p.totale))}*${Number(p.sconto) > 0 ? ` (sconto −${eur(Number(p.sconto))})` : ''}`,
-      ``,
-      `Le date restano riservate per te per le prossime ${p.validoOre} or${p.validoOre === 1 ? 'a' : 'e'}. Cancellazione gratuita fino a 48h prima del check-in.`,
-      ``,
-      `Tutti i dettagli qui: ${link}`,
-    ].join('\n');
-  }
-  function waUrl(p: Preventivo) {
-    const t = (p.ospiteTelefono ?? '').replace(/[^\d]/g, '');
-    const num = t.length === 10 ? '39' + t : t;
-    return `https://wa.me/${num}?text=${encodeURIComponent(msgWa(p))}`;
-  }
 
   return (
     <div className="card">
@@ -196,8 +172,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
                   <span className="azioni">
                     <button className="mini" onClick={() => setApri(apri === p.id ? null : p.id)}>{apri === p.id ? 'chiudi' : '👁 anteprima'}</button>
                     <a className="mini" href={`${url}&download=1`} target="_blank" rel="noopener">PDF</a>
-                    {p.ospiteTelefono && <a className="mini coral" href={waUrl(p)} target="_blank" rel="noopener">💬 WhatsApp</a>}
-                    {puoModificare && p.stato === 'Bozza' && <button className="mini" disabled={busy === p.id} onClick={() => azione(p.id, 'stato-preventivo', 'Inviato')}>→ Inviato</button>}
+                    {(p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini coral" onClick={() => setMessaggio(messaggio === p.id ? null : p.id)}>{messaggio === p.id ? 'chiudi messaggio' : '💬 WhatsApp'}</button>}
                     {puoModificare && (p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini coral" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'converti', canale: 'Diretto' })}>✓ Converti in prenotazione</button>}
                     {puoModificare && <button className="mini" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'versione' })}>📝 Nuova versione</button>}
                     {puoModificare && (p.stato === 'Bozza' || p.stato === 'Inviato') && <button className="mini" disabled={busy === p.id} onClick={() => setConferma({ id: p.id, tipo: 'rifiuta' })}>✕ Rifiuta</button>}
@@ -230,6 +205,7 @@ export function Documenti({ sezione = 'preventivi', preventivi, documenti, richi
                     {(p.differenze ?? []).map((x, i) => <div key={i}><small>• {x}</small></div>)}
                   </div>
                 )}
+                {messaggio === p.id && <PreventivoOspite preventivoId={p.id} puoModificare={puoModificare} onCambiato={onCambiato} />}
                 {apri === p.id && <iframe src={url} title={p.codice} style={{ width: '100%', height: 420, border: '1px solid var(--line)', borderRadius: 10, background: '#fff', margin: '6px 0' }} />}
               </div>
             );

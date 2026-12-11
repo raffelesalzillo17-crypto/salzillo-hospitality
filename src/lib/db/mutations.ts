@@ -22,6 +22,7 @@ import { creaEventoPrenotazione, eliminaEventoPrenotazione } from './calendario'
 import { mettiNelCestino } from './registro';
 import { randomUUID } from 'node:crypto';
 import { calcolaImportiPuri } from '../importi';
+import { erroreCampiAlloggio } from '../messaggiOspite';
 import {
   ErroreSovrapposizione, validaPeriodo, verificaPeriodoLibero, statoBlocca,
   eErroreVincoloSovrapposizione,
@@ -166,6 +167,8 @@ async function scriviAlloggioSuFoglioDa(r: typeof alloggi.$inferSelect) {
 }
 
 export async function creaAlloggio(d: { immobileId: string; nome: string; regimeFiscale?: string; costoPulizia?: number; emoji?: string; wifiSsid?: string; wifiPassword?: string; haSelfCheckin?: boolean; trasmetteAlloggiati?: boolean; trasmetteRegione?: boolean; impostaSoggiornoComune?: string; impostaSoggiornoImporto?: number }) {
+  const errore = erroreCampiAlloggio(d as Record<string, unknown>);
+  if (errore) throw new Error(errore);
   const db = getDb();
   const [r] = await db.insert(alloggi).values({
     immobile_id: d.immobileId, nome: d.nome.trim(),
@@ -181,6 +184,9 @@ export async function creaAlloggio(d: { immobileId: string; nome: string; regime
   return r;
 }
 export async function aggiornaAlloggio(id: string, d: Record<string, unknown>) {
+  // Pacchetto B: link solo https, referente senza numeri di telefono, lunghezze massime.
+  const errore = erroreCampiAlloggio(d);
+  if (errore) throw new Error(errore);
   const db = getDb();
   const map: Record<string, unknown> = {
     nome: d.nome, regime_fiscale: d.regimeFiscale, costo_pulizia: d.costoPulizia != null ? s(Number(d.costoPulizia)) : undefined,
@@ -192,6 +198,12 @@ export async function aggiornaAlloggio(id: string, d: Record<string, unknown>) {
     imposta_soggiorno_importo: d.impostaSoggiornoImporto != null ? s(Number(d.impostaSoggiornoImporto)) : undefined,
     messaggio_guida: d.messaggioGuida, promemoria_pulizia: d.promemoriaPulizia,
     checklist_pulizie: d.checklistPulizie,
+    // Pacchetto B (schermata Immobili): campi per i messaggi agli ospiti. '' = svuota il campo.
+    checkin_guide_url: typeof d.checkinGuideUrl === 'string' ? d.checkinGuideUrl.trim() : undefined,
+    info_guide_url: typeof d.infoGuideUrl === 'string' ? d.infoGuideUrl.trim() : undefined,
+    link_recensione: typeof d.linkRecensione === 'string' ? d.linkRecensione.trim() : undefined,
+    istruzioni_accesso: d.istruzioniAccesso, parcheggio: d.parcheggio, referente_checkin: d.referenteCheckin,
+    imposta_soggiorno_max_notti: d.impostaSoggiornoMaxNotti === '' ? '' : d.impostaSoggiornoMaxNotti != null ? Number(d.impostaSoggiornoMaxNotti) : undefined,
   };
   const set: Record<string, unknown> = { aggiornato_il: new Date() };
   for (const [k, v] of Object.entries(map)) if (v !== undefined) set[k] = v === '' ? null : v;
@@ -315,6 +327,8 @@ export async function creaPrenotazione(d: {
     costo_pulizia: s(imp.costoPulizia), fee_gestione: s(imp.feeGestione), utile: s(imp.utile),
     netto_proprietario: s(imp.nettoProprietario),
     stato, note: d.note || null, creata_da: d.creataDa || null,
+    // Pacchetto B: creata già attiva = confermata e attivata adesso; la conferma all'ospite si prepara subito (invio sempre manuale).
+    ...(stato === 'Attiva' ? { confermata_il: new Date(), conferma_preparata_il: new Date() } : {}),
     regime_prenotazione: regimePren, regime_motivo: regimePren === 'Esente da tassa di soggiorno' ? (d.regimeMotivo || null) : null,
   }).returning();
   // Dal 10/12/2026 le pulizie non si tracciano più (le camere si rifanno sempre): niente pulizia agganciata al check-out.
@@ -395,6 +409,21 @@ export async function aggiornaPrenotazione(id: string, d: Record<string, unknown
       lordo: s(lordo), canale, alloggio_id: alloggioId, commissione: s(imp.commissione), cedolare: s(imp.cedolare),
       costo_pulizia: s(imp.costoPulizia), fee_gestione: s(imp.feeGestione), utile: s(imp.utile), netto_proprietario: s(imp.nettoProprietario),
     });
+  }
+
+  // Pacchetto B: momento di conferma/attivazione, base della regola delle 48 ore (passaggio ad "Attiva",
+  // es. da "In attesa di conferma"). Le prenotazioni create già attive usano la data di creazione.
+  if (d.stato === 'Attiva' && attuale.stato !== 'Attiva') {
+    set.confermata_il = new Date();
+    set.conferma_preparata_il = new Date(); // conferma preparata all'attivazione (invio sempre manuale)
+  } else if ((attuale.conferma_preparata_il || attuale.conferma_inviata_il) && (d.stato === undefined || d.stato === 'Attiva')) {
+    // Conferma già preparata o inviata e cambiano i dati che contiene: se ne prepara una versione nuova.
+    // Quella vecchia resta registrata come inviata; la nuova si manda solo se Raffaele lo decide.
+    const cambia = (nuovo: unknown, vecchio: unknown) => nuovo !== undefined && String(nuovo) !== String(vecchio);
+    if (cambia(d.checkin, attuale.checkin) || cambia(d.checkout, attuale.checkout) || cambia(d.alloggioId, attuale.alloggio_id)
+      || cambia(d.numeroOspiti, attuale.numero_ospiti) || (d.lordo !== undefined && Math.abs(Number(d.lordo) - Number(attuale.lordo)) > 0.005)) {
+      set.conferma_preparata_il = new Date();
+    }
   }
 
   // Niente doppie prenotazioni anche quando si spostano le date, si cambia alloggio o si
@@ -537,6 +566,7 @@ export async function creaPreventivo(d: {
     sconto_tipo: d.scontoTipo === 'percento' ? 'percento' : 'euro', totale: s(c.totale),
     valido_ore: d.validoOre && d.validoOre > 0 ? Math.round(d.validoOre) : 24,
     note: d.note || null, stato: 'Bozza', creato_da: d.creatoDa || null,
+    preparato_il: new Date(), // Pacchetto B: il messaggio WhatsApp del preventivo è pronto dal salvataggio
   }).returning();
 
   // La riga nel database basta per rispondere al telefono: foglio Google e copia su Drive si fanno
@@ -663,6 +693,8 @@ export async function aggiornaStatoPreventivo(id: string, stato: string) {
   if (!attuale) throw new Error('Preventivo non trovato');
   if (preventivoBloccato(attuale.stato, attuale.prenotazione)) throw new Error(MSG_BLOCCATO);
   if (stato === 'Accettato') throw new Error('Per accettare un preventivo usa "Converti in prenotazione": crea la prenotazione con gli stessi dati.');
+  // Pacchetto B: "Inviato" solo da una bozza (o ripetuto): un preventivo rifiutato o scaduto non torna inviato da qui.
+  if (stato === 'Inviato' && attuale.stato !== 'Bozza' && attuale.stato !== 'Inviato') throw new Error(`Un preventivo ${attuale.stato.toLowerCase()} non si può segnare come inviato.`);
   const set: Record<string, unknown> = { stato: stato as 'Bozza', aggiornato_il: new Date() };
   if (stato === 'Inviato') set.inviato_il = new Date();
   const [r] = await db.update(preventivi).set(set).where(eq(preventivi.id, id)).returning();

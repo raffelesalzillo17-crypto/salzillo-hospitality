@@ -6,6 +6,7 @@ import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
 import { MQ_TELEFONO, SCH_VUOTA, api, dataIt, eur, leggiImporto as leggiImportoTesto, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
 import { CercaOspite } from './cercaOspite';
+import { ConfermaOspite } from './confermaOspite';
 
 /** "120,50" e "120.50" sono lo stesso importo: la tastiera italiana mette la virgola. */
 // Importi scritti o incollati ("120,50", "1.471,00 €", "€ 1,471.00"): stessa lettura dei preventivi (utilita.ts). Vuoto o illeggibile = NaN.
@@ -214,8 +215,10 @@ export function DocumentiPrenotazione({ prenotazioneId, puoModificare, schedine,
   );
 }
 
-export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocumenti, apriPagamentoSubito, onClose, onSalvato, onCambiato }: {
+export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocumenti, apriPagamentoSubito, recensioneDalMotore = false, onClose, onSalvato, onCambiato }: {
   p: Prenotazione; alloggi: Alloggio[]; puoModificare: boolean; puoVedereDocumenti?: boolean; apriPagamentoSubito?: boolean; onClose: () => void; onSalvato: () => void;
+  /** Pacchetto B: true quando la richiesta di recensione è gestita dal motore delle regole (fase attiva): il vecchio pulsante sparisce. */
+  recensioneDalMotore?: boolean;
   /** Ricarica i dati senza chiudere la scheda (documenti e schedine appena aggiunti). */
   onCambiato: () => Promise<void>;
 }) {
@@ -354,30 +357,16 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
             ) : (
               <p style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <a className="sync" href={`/api/nuovo/documento?tipo=conferma&prenotazione=${p.id}&download=1`} target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>📄 Conferma per l&apos;ospite</a>
-                {p.telefono && (() => {
-                  const t = p.telefono.replace(/[^\d]/g, '');
-                  const num = t.length === 10 ? '39' + t : t;
-                  const saluto = new Date().getHours() < 14 ? 'Buongiorno' : 'Buonasera';
-                  const primo = p.ospite.trim().split(/\s+/)[0];
-                  const pdfUrl = `${window.location.origin}/api/nuovo/documento?tipo=conferma&prenotazione=${p.id}`;
-                  const conTotale = canaleConIncasso(p.canale);
-                  const msg = [
-                    `${saluto} ${primo}, sono Raffaele di Salzillo Hospitality.`,
-                    `Ecco la conferma della tua prenotazione per ${p.alloggio}:`,
-                    `Check-in ${dataIt(p.checkin)} · Check-out ${dataIt(p.checkout)} (${nottiTesto(notti(p.checkin, p.checkout))})`,
-                    ...(conTotale ? [`Totale concordato: ${eur(p.lordo)}`] : []),
-                    `Qui il PDF con tutti i dettagli: ${pdfUrl}`,
-                    `Per qualsiasi dubbio scrivimi pure qui.`,
-                  ].join('\n');
-                  return <a className="sync" href={`https://wa.me/${num}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>💬 Manda conferma su WhatsApp</a>;
-                })()}
-                
+                {/* Pacchetto B (11/12/2026): la conferma su WhatsApp ora si prepara dal modulo unico, con stato
+                    reale dell'invio (riquadro qui sotto). Il pulsante "Chiedi recensione" RESTA finché la fase
+                    recensione non è attiva nel motore delle regole; da quel momento sparisce da solo e la
+                    richiesta passa solo dal motore, con il link di ogni alloggio. */}
                 {/* Solo Il Tulipano (unica struttura con link recensioni Google confermato, vedi
                     reviewMessage in src/lib/telegramDigest.ts) e solo da check-out avvenuto —
                     prima non ha senso chiedere una recensione. Riportata in dashboard il
                     22/09/2026 su richiesta di Raffaele: prima esisteva solo come promemoria
                     Telegram automatico (digest serale), non come azione manuale da qui. */}
-                {p.telefono && p.alloggio === 'Il Tulipano' && p.checkout <= new Date().toISOString().slice(0, 10) && (() => {
+                {!recensioneDalMotore && p.telefono && p.alloggio === 'Il Tulipano' && p.checkout <= new Date().toISOString().slice(0, 10) && (() => {
                   const t = p.telefono.replace(/[^\d]/g, '');
                   const num = t.length === 10 ? '39' + t : t;
                   const link = 'https://g.page/r/CVxuMMgN8XDNEAE/review';
@@ -387,6 +376,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
                 {p.origine !== 'Foglio' && <button className="sync" onClick={() => setPag({ tipo: 'Caparra', importo: '', metodo: 'Bonifico' })}>💰 Registra pagamento</button>}
               </p>
             ))}
+            {puoModificare && !pag && <ConfermaOspite prenotazioneId={p.id} />}
 
             {puoModificare && !confermaCanc && (
               <div className="modalactions piede-pren">

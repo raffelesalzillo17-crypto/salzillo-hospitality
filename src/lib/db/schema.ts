@@ -128,6 +128,12 @@ export const alloggi = pgTable('alloggi', {
   imposta_soggiorno_max_notti: integer('imposta_soggiorno_max_notti'),
   checklist_pulizie: text('checklist_pulizie'), // una voce per riga; vuoto = voci predefinite (punto 9)
   ical_token: text('ical_token'), // segreto del link di export iCal; null = link vecchio (solo id), ancora valido (punto 2, 23/11/2026)
+  // Pacchetto B (11/12/2026, migrazione 0015): dati per i messaggi agli ospiti, tutti facoltativi (riga omessa se vuoti).
+  link_recensione: text('link_recensione'),       // link recensione proprio dell'alloggio; vuoto = nessuna richiesta di recensione
+  info_guide_url: text('info_guide_url'),         // guida completa dell'alloggio
+  istruzioni_accesso: text('istruzioni_accesso'), // accesso in self check-in
+  parcheggio: text('parcheggio'),
+  referente_checkin: text('referente_checkin'),   // solo nome e modalità di consegna delle chiavi, mai numeri di telefono
 });
 
 export const ospiti = pgTable('ospiti', {
@@ -185,6 +191,11 @@ export const prenotazioni = pgTable('prenotazioni', {
   // Punto 3 (23/11/2026): regime fiscale della prenotazione, separato dal canale (migrazione 0012). 'Ordinario' | 'Esente da tassa di soggiorno' | 'No Tax'
   regime_prenotazione: text('regime_prenotazione').notNull().default('Ordinario'),
   regime_motivo: text('regime_motivo'),
+  // Pacchetto B (migrazione 0015): momento di conferma/attivazione (null = vale creato_il) e stato reale della conferma all'ospite.
+  confermata_il: timestamp('confermata_il', { withTimezone: true }),
+  conferma_preparata_il: timestamp('conferma_preparata_il', { withTimezone: true }), // testo pronto (attivazione o modifica dopo l'invio)
+  conferma_wa_aperto_il: timestamp('conferma_wa_aperto_il', { withTimezone: true }), // WhatsApp aperto: NON vuol dire inviato
+  conferma_inviata_il: timestamp('conferma_inviata_il', { withTimezone: true }),     // solo su conferma esplicita di Raffaele
 });
 
 export const pagamenti = pgTable('pagamenti', {
@@ -436,6 +447,8 @@ export const preventivi = pgTable('preventivi', {
   // Punto 10 (23/11/2026): un preventivo accettato è bloccato; si cambia creando una nuova versione. SQL: drizzle/manuali/0009_preventivi_versioni.sql
   versione: integer('versione').notNull().default(1),
   versione_di: uuid('versione_di'),
+  preparato_il: timestamp('preparato_il', { withTimezone: true }), // Pacchetto B: messaggio preparato (salvataggio)
+  wa_aperto_il: timestamp('wa_aperto_il', { withTimezone: true }), // Pacchetto B: WhatsApp aperto (l'invio resta lo stato 'Inviato')
 });
 
 // Richieste grezze arrivate dal sito vetrina (/soggiorna) — NON sono ancora un preventivo:
@@ -614,6 +627,7 @@ export const regoleAutomazione = pgTable('regole_automazione', {
   canale: text('canale'),
   min_notti: integer('min_notti'),
   condizione: text('condizione'),                   // NULL = sempre; vedi CONDIZIONI in src/lib/regole.ts (migrazione 0010)
+  fase: text('fase'),                               // Pacchetto B (0015): fase del messaggio ospite; NULL = regola classica
 });
 
 export const attivitaPianificate = pgTable('attivita_pianificate', {
@@ -630,6 +644,8 @@ export const attivitaPianificate = pgTable('attivita_pianificate', {
   stato: text('stato').notNull().default('Da fare'), // 'Da fare' | 'Notificata' | 'Fatta' | 'Saltata' | 'Annullata'
   testo: text('testo').notNull(),
   fatta_il: timestamp('fatta_il', { withTimezone: true }),
+  preparata_il: timestamp('preparata_il', { withTimezone: true }),             // Pacchetto B (0015): messaggio pronto da controllare
+  whatsapp_aperto_il: timestamp('whatsapp_aperto_il', { withTimezone: true }), // Pacchetto B (0015)
 }, (t) => ({
   unico: unique().on(t.regola_id, t.alloggio_id, t.checkin),
   perStato: index('attivita_pianificate_stato_scadenza_idx').on(t.stato, t.scadenza),

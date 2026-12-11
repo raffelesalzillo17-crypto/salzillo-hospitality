@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { preventivoPubblico } from '@/lib/db/queries';
+import { rigaCancellazionePreventivo } from '@/lib/messaggiOspite';
 
 // Pagina pubblica del preventivo, pensata per essere condivisa su WhatsApp: link corto
 // (/p/<uuid>, non enumerabile — stessa idea del vecchio link diretto al PDF, solo più
@@ -94,7 +95,7 @@ export default async function PaginaPreventivo({ params }: { params: Promise<{ i
           </p>
         ) : (
           <p className="mt-5 text-sm text-[#6E6E73]">
-            Le date restano riservate per te per {p.validoOre} ore. Cancellazione gratuita fino a 48h prima del check-in.
+            Le date restano riservate per te per {p.validoOre} ore. {rigaCancellazionePreventivo(p.checkin, new Date())}
           </p>
         )}
 

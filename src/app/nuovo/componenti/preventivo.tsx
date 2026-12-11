@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import type { Alloggio, Ospite } from '../tipi';
-import { api, dataIt, eur, leggiImporto, nottiTesto } from '../utilita';
+import { api, eur, leggiImporto, nottiTesto } from '../utilita';
 import { CercaOspite, nomeCompleto } from './cercaOspite';
+import { PreventivoOspite } from './confermaOspite';
 
 export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato, onVaiPreventivi }: { alloggi: Alloggio[]; ospiti: Ospite[]; onClose: () => void; onSalvato: () => Promise<void>; onVaiPreventivi?: () => void }) {
   const [f, setF] = useState({ alloggioId: alloggi[0]?.id ?? '', ospiteId: '', checkin: '', checkout: '', ospiti: '2', prezzoNotte: '', prezzo: '', sconto: '', scontoTipo: 'euro', cliente: '', tel: '', ore: '24', note: '' });
@@ -53,31 +54,11 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato, onVaiPreve
   const url = `/api/nuovo/documento?${q.toString()}`;
   const pronto = f.alloggioId && f.checkin && f.checkout && nnotti > 0 && (f.prezzo || f.prezzoNotte);
 
-  const nomeAlloggio = alloggi.find((a) => a.id === f.alloggioId)?.nome ?? '';
   const telPulito = f.tel.replace(/[^\d]/g, '');
-  const saluto = new Date().getHours() < 14 ? 'Buongiorno' : 'Buonasera';
-  // Il saluto usa il nome di battesimo: quello dell'anagrafica se l'ospite è scelto, altrimenti la prima parola di "Nome Cognome".
-  const ospiteScelto = ospiti.find((o) => o.id === f.ospiteId);
-  const primoNome = ospiteScelto ? ospiteScelto.nome.trim() : f.cliente ? f.cliente.trim().split(/\s+/)[0] : '';
-  // WhatsApp (link wa.me gratuito) non permette di allegare un file: l'unico modo di far
-  // arrivare il PDF insieme al messaggio è mettere il link diretto nel testo — l'ospite lo apre
-  // con un tap, Raffaele non deve allegare nulla a mano. Un vero allegato nativo richiederebbe
-  // le API Business di WhatsApp (a pagamento, verifica aziendale Meta) — vedi
-  // wiki/decisioni/infrastruttura-free-first.md.
-  function buildMsgWa(pdfUrl?: string) {
-    return [
-      `${saluto}${primoNome ? ' ' + primoNome : ''}, sono Raffaele di Salzillo Hospitality.`,
-      `Ecco il preventivo per ${nomeAlloggio}:`,
-      `Check-in ${f.checkin ? dataIt(f.checkin) : '—'} · Check-out ${f.checkout ? dataIt(f.checkout) : '—'} (${nottiTesto(nnotti)}, ${f.ospiti} ospiti)`,
-      `Totale ${eur(totFinale)}${scontoEuro > 0 ? ` (sconto −${eur(scontoEuro)})` : ''}`,
-      `Per bloccare le date puoi confermare entro ${f.ore || '24'} ore: fino ad allora l'alloggio resta riservato a te, dopodiché torna disponibile.`,
-      `Cancellazione gratuita fino a 48h prima del check-in.`,
-      pdfUrl ? `Qui il PDF con tutti i dettagli: ${pdfUrl}` : `Ti mando il PDF con tutti i dettagli a parte.`,
-      `Per qualsiasi dubbio scrivimi pure qui.`,
-    ].join('\n');
-  }
-
-  const [salvato, setSalvato] = useState<{ waUrl: string | null } | null>(null);
+  // Pacchetto B: il testo WhatsApp del preventivo non si scrive più qui. Lo prepara il server dal modulo unico
+  // dei messaggi (src/lib/messaggiOspite.ts, testoPreventivo), con il link alla pagina del preventivo
+  // (WhatsApp gratuito non allega file) e lo stato reale dell'invio.
+  const [salvato, setSalvato] = useState<{ id: string } | null>(null);
   const chiudi = () => { if (salvato) void onSalvato(); else onClose(); };
 
   async function salva() {
@@ -96,10 +77,7 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato, onVaiPreve
       // reindirizzarla DOPO lasciava una pagina bianca (about:blank) — segnalato il 13/09/2026
       // anche dopo il tentativo di correzione del 22/09. Resta un tap manuale per "Invia" dentro
       // WhatsApp: l'invio senza tocchi richiede le API Business, non il link wa.me gratuito.
-      if (telPulito.length >= 9) {
-        const pdfUrl = `${window.location.origin}/api/nuovo/documento?tipo=preventivo&id=${creato.id}`;
-        setSalvato({ waUrl: `https://wa.me/${telPulito.length === 10 ? '39' + telPulito : telPulito}?text=${encodeURIComponent(buildMsgWa(pdfUrl))}` });
-      } else setSalvato({ waUrl: null });
+      setSalvato({ id: creato.id });
       setBusy(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e)); setBusy(false);
@@ -145,9 +123,9 @@ export function FormPreventivo({ alloggi, ospiti, onClose, onSalvato, onVaiPreve
         {salvato && (
           <div style={{ margin: '12px 0', padding: 12, border: '1px solid #1FAA6E55', borderRadius: 10, background: '#1FAA6E11' }}>
             <b>✅ Preventivo salvato nei Preventivi.</b>
-            {salvato.waUrl && <p className="empty" style={{ margin: '4px 0 10px' }}>Premi qui sotto: si apre WhatsApp col messaggio già scritto e il link al PDF dentro, ti resta solo da premere Invia.</p>}
-            <div className="azioni-colonna">
-              {salvato.waUrl && <a className="add" href={salvato.waUrl} target="_blank" rel="noopener" style={{ textDecoration: 'none', textAlign: 'center' }}>💬 Apri WhatsApp</a>}
+            <p className="empty" style={{ margin: '4px 0 6px' }}>Apri WhatsApp: il messaggio è già scritto, con il link al preventivo. Aprire WhatsApp non vale come invio: dopo, tocca &ldquo;Ho inviato&rdquo;.</p>
+            <PreventivoOspite preventivoId={salvato.id} puoModificare />
+            <div className="azioni-colonna" style={{ marginTop: 8 }}>
               {onVaiPreventivi && <button onClick={async () => { await onSalvato(); onVaiPreventivi(); }}>Vai ai preventivi</button>}
               <button onClick={() => void onSalvato()}>Fine</button>
             </div>

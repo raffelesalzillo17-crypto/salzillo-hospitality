@@ -10,7 +10,8 @@ import { richiediSessione, alloggiVisibili, creaToken, COOKIE, OPZIONI_COOKIE } 
 import { strutturaPerAlloggio } from '@/lib/strutture';
 import { toWaNumber } from '@/lib/pulizie';
 import { schedineDaInviareAlloggiati, schedineDaVerificare, inviiFattiAlloggiati } from '@/lib/alloggiatiInvio';
-import { attivitaAperte, attivitaChiuse, leggiRegole, riconcilia, riepilogoPerPrenotazione } from '@/lib/db/regole';
+import { attivitaAperte, attivitaChiuse, fasiGestiteDalMotore, leggiRegole, riconcilia, riepilogoPerPrenotazione } from '@/lib/db/regole';
+import { confermeDaInviare } from '@/lib/db/messaggiOspite';
 import { leggiRegistro, leggiCestino, svuotaCestinoScaduto } from '@/lib/db/registro';
 import { leggiOspitiDiProva } from '@/lib/db/ospitiGestione';
 import { avvisiAdempimenti } from '@/lib/adempimenti';
@@ -25,6 +26,14 @@ function datiWhatsappCheckin(alloggioNome: string, telefono: string) {
   const numero = telefono ? toWaNumber(telefono) : null;
   if (!s?.infoGuideUrl || !s.guideMessageText || !numero) return { waCheckinNumero: null, waCheckinMessaggio: null };
   return { waCheckinNumero: numero, waCheckinMessaggio: `${s.guideMessageText}\n${s.emoji ?? ''} ${s.infoGuideUrl}` };
+}
+
+/** Pacchetto B: le istruzioni di check-in contengono Wi-Fi e accesso (cassetta chiavi): come la password
+ *  WiFi, le vede solo il Titolare. Per gli altri il testo è nascosto e niente link WhatsApp/email. */
+const TESTO_RISERVATO = '(Istruzioni di check-in con i dati di accesso: le vede e le invia solo il titolare.)';
+type ConFase = { fase?: string | null; testo?: string; linkWhatsapp?: string | null };
+function oscuraIstruzioni<T extends ConFase>(x: T): T {
+  return x.fase === 'istruzioni' ? { ...x, testo: TESTO_RISERVATO, linkWhatsapp: null, ...('linkEmail' in x ? { linkEmail: null } : {}) } : x;
 }
 
 // Tutti i dati per la nuova interfaccia (/nuovo), letti dal database, filtrati per quello
@@ -68,8 +77,12 @@ export async function GET(req: NextRequest) {
       ? await (async () => {
           try {
             await riconcilia();
-            const [aperte, chiuse, regole, perPrenotazione] = await Promise.all([attivitaAperte(), attivitaChiuse(), leggiRegole(), riepilogoPerPrenotazione()]);
-            return { aperte, chiuse, regole, perPrenotazione };
+            const [aperte, chiuse, regole, perPrenotazione, conferme] = await Promise.all([attivitaAperte(), attivitaChiuse(), leggiRegole(), riepilogoPerPrenotazione(), confermeDaInviare()]);
+            if (sess.ruolo === 'Titolare') return { aperte, chiuse, regole, perPrenotazione, conferme };
+            return {
+              aperte: aperte.map(oscuraIstruzioni), chiuse: chiuse.map(oscuraIstruzioni), regole, conferme,
+              perPrenotazione: perPrenotazione.map((p) => ({ ...p, righe: p.righe.map(oscuraIstruzioni) })),
+            };
           } catch (e) { console.error('[nuovo/dati] promemoria non disponibili:', e instanceof Error ? e.message : e); return undefined; }
         })()
       : undefined;
@@ -81,9 +94,13 @@ export async function GET(req: NextRequest) {
 
     // Filtro di visibilità
     const visibili = await alloggiVisibili(sess);
+    // Pacchetto B: istruzioni di accesso (cassetta chiavi) solo al Titolare, come la password WiFi.
+    const anagPerRuolo = sess.ruolo === 'Titolare' ? anagrafica : anagrafica.map((p) => ({
+      ...p, immobili: p.immobili.map((im) => ({ ...im, alloggi: im.alloggi.map((a) => ({ ...a, istruzioni_accesso: null })) })),
+    }));
     const anagFiltr = sess.immobiliVisibili === 'tutti'
-      ? anagrafica
-      : anagrafica.map((p) => ({ ...p, immobili: p.immobili.filter((im) => (sess.immobiliVisibili as string[]).includes(im.id)) })).filter((p) => p.immobili.length > 0);
+      ? anagPerRuolo
+      : anagPerRuolo.map((p) => ({ ...p, immobili: p.immobili.filter((im) => (sess.immobiliVisibili as string[]).includes(im.id)) })).filter((p) => p.immobili.length > 0);
     const prenotazioni = visibili === 'tutti' ? tuttePren : tuttePren.filter((p) => {
       const a = alloggi.find((x) => x.nome === p.alloggio);
       return a && visibili.has(a.id);
@@ -92,16 +109,21 @@ export async function GET(req: NextRequest) {
     const pulizieFiltr = visibili === 'tutti' ? pulizie : pulizie.filter((p) => visibili.has(p.alloggioId));
     const blocchiFiltr = visibili === 'tutti' ? tuttiBlocchi : tuttiBlocchi.filter((b) => visibili.has(b.alloggioId));
 
+    // Pacchetto B: fasi già gestite dal motore delle regole. Finché le istruzioni non lo sono, resta il
+    // pulsante "💬 Messaggio" degli arrivi (vecchio testo); quando la fase istruzioni è attiva sparisce da solo.
+    const fasiMotore = await fasiGestiteDalMotore();
+    const istruzioniDalMotore = fasiMotore.includes('istruzioni');
     // Chi non vede il finanziario riceve i numeri azzerati
     const pren = (sess.vedeFinanziario ? prenotazioni : prenotazioni.map((p) => ({
       ...p, lordo: 0, commissione: 0, cedolare: 0, costoPulizia: 0, feeGestione: 0, utile: 0, nettoProprietario: 0,
-    }))).map((p) => ({ ...p, ...datiWhatsappCheckin(p.alloggio, p.telefono) }));
+    }))).map((p) => ({ ...p, ...(istruzioniDalMotore ? { waCheckinNumero: null, waCheckinMessaggio: null } : datiWhatsappCheckin(p.alloggio, p.telefono)) }));
 
     const risposta = NextResponse.json({
       ok: true,
       oggi: oggiISO,
       sessione: { nome: sess.nome, ruolo: sess.ruolo, vedeFinanziario: sess.vedeFinanziario, puoModificare: sess.immobiliModificabili === 'tutti' || sess.immobiliModificabili.length > 0 },
       prenotazioni: soloPulizie ? [] : pren,
+      fasiMotore,
       ospiti: soloPulizie ? [] : ospiti,
       anagrafica: soloPulizie ? [] : anagFiltr,
       alloggi: alloggiFiltr,
