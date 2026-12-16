@@ -5,6 +5,7 @@
 - Prenotazioni: il totale in fondo alla lista (e nell'Excel/CSV) non somma più cancellate e no-show.
 - Prenotazione cancellata: pulsante «Elimina» (solo Titolare), con cestino di 30 giorni. Si rifiuta se ci sono pagamenti, documenti o schedine inviate.
 - Resoconto annuale: accanto al lordo c'è il netto (mesi, confronto, canali, regime, Excel).
+- Resoconto annuale: esportazione in PDF.
 
 ## 2026-12-10
 

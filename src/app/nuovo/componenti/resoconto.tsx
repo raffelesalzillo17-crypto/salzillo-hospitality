@@ -35,6 +35,7 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
         <h2>Resoconto annuale <small>· per anno fiscale</small></h2>
         <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <select value={anno} onChange={(e) => setAnno(Number(e.target.value))}>{anni.map((a) => <option key={a} value={a}>{a}</option>)}</select>
+          <a className="mini" href={`/api/nuovo/resoconto-annuale?anno=${anno}&formato=pdf`} style={{ textDecoration: 'none' }}>⬇ PDF</a>
           <a className="mini" href={`/api/nuovo/resoconto-annuale?anno=${anno}&formato=xlsx`} style={{ textDecoration: 'none' }}>⬇ Excel (5 fogli)</a>
           <a className="mini" href={`/api/nuovo/resoconto-annuale?anno=${anno}&formato=csv&foglio=mesi`} style={{ textDecoration: 'none' }}>⬇ CSV mesi</a>
         </span>

@@ -3,10 +3,12 @@ import { richiediSessione } from '@/lib/db/auth';
 import { leggiResoconto } from '@/lib/db/resocontoAnnuale';
 import { confrontoAnni, fogliResoconto } from '@/lib/resocontoAnnuale';
 import { costruisciCsv, costruisciXlsxFogli } from '@/lib/esportaCommercialista';
+import { pdfResoconto } from '@/lib/resocontoPdf';
 import { registra } from '@/lib/db/registro';
 
 // Resoconto annuale (punto 14, 23/11/2026): occupazione, incassi per canale, tassa di soggiorno per mese e alloggio, confronto con l'anno prima.
 //   GET ?anno=2026                                   → JSON
+//   GET ?anno=2026&formato=pdf                       → PDF con le stesse tabelle
 //   GET ?anno=2026&formato=xlsx                      → Excel con 5 fogli
 //   GET ?anno=2026&formato=csv&foglio=mesi|canali|regime|tassa|confronto
 // Solo chi vede i dati finanziari; ciascuno vede solo i suoi immobili.
@@ -25,11 +27,17 @@ export async function GET(req: NextRequest) {
   const formato = q.get('formato');
   try {
     const [corrente, precedente] = await Promise.all([leggiResoconto(anno, sess.immobiliVisibili), leggiResoconto(anno - 1, sess.immobiliVisibili)]);
-    if (formato !== 'xlsx' && formato !== 'csv') {
+    if (formato !== 'xlsx' && formato !== 'csv' && formato !== 'pdf') {
       return NextResponse.json({ ok: true, corrente, precedente, confronto: confrontoAnni(corrente, precedente) });
     }
     const fogli = fogliResoconto(corrente, precedente);
-    await registra(sess, 'export-resoconto', 'anno', String(anno), formato === 'csv' ? `CSV ${q.get('foglio') ?? 'mesi'}` : 'Excel');
+    await registra(sess, 'export-resoconto', 'anno', String(anno), formato === 'csv' ? `CSV ${q.get('foglio') ?? 'mesi'}` : formato === 'pdf' ? 'PDF' : 'Excel');
+    if (formato === 'pdf') {
+      const pdf = await pdfResoconto(anno, fogli);
+      return new NextResponse(new Uint8Array(pdf), {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="resoconto-${anno}.pdf"`, 'Cache-Control': 'no-store' },
+      });
+    }
     if (formato === 'csv') {
       const k = FOGLI.indexOf(q.get('foglio') ?? 'mesi');
       if (k < 0) return NextResponse.json({ ok: false, error: 'Foglio non valido' }, { status: 400 });
