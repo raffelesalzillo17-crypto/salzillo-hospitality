@@ -51,13 +51,14 @@ export async function datiCommercialista(anno: number, proprietarioId: string | 
     return r2(n * p.ospiti * imp);
   };
   const lordoDi = (p: (typeof pren)[number]) => (p.stato === 'Attiva' ? Number(p.lordo) : Number(p.penale ?? 0));
+  const nettoDi = (p: (typeof pren)[number]) => (p.stato === 'Attiva' ? Number(p.netto) : lordoDi(p));
 
   const foglioPren: Foglio = {
     nome: 'Prenotazioni',
     intestazioni: ['Check-in', 'Check-out', 'Notti', 'Immobile', 'Alloggio', 'Proprietario', 'Canale', 'Ospiti', 'Stato', 'Incasso lordo', 'Commissioni OTA', 'Cedolare secca', 'Costo pulizia', 'Fee di gestione', 'Utile', 'Netto proprietario', 'Tassa di soggiorno riscossa'],
     righe: pren.map((p) => [p.checkin, p.checkout, notti(p.checkin, p.checkout), p.immobile, p.alloggio, p.proprietario, p.canale, p.ospiti, p.stato === 'Attiva' ? 'Attiva' : 'Cancellata con penale',
       lordoDi(p), p.stato === 'Attiva' ? Number(p.commissione) : 0, p.stato === 'Attiva' ? Number(p.cedolare) : 0, p.stato === 'Attiva' ? Number(p.pulizia) : 0,
-      p.stato === 'Attiva' ? Number(p.fee) : 0, p.stato === 'Attiva' ? Number(p.utile) : 0, p.stato === 'Attiva' ? Number(p.netto) : 0, tassaDi(p)]),
+      p.stato === 'Attiva' ? Number(p.fee) : 0, p.stato === 'Attiva' ? Number(p.utile) : lordoDi(p), nettoDi(p), tassaDi(p)]),
   };
 
   // ── Spese
@@ -102,7 +103,7 @@ export async function datiCommercialista(anno: number, proprietarioId: string | 
   const att = pren.filter((p) => p.stato === 'Attiva');
   const tot = {
     lordo: r2(pren.reduce((s, p) => s + lordoDi(p), 0)), commissioni: r2(att.reduce((s, p) => s + Number(p.commissione), 0)), cedolare: r2(att.reduce((s, p) => s + Number(p.cedolare), 0)),
-    pulizia: r2(att.reduce((s, p) => s + Number(p.pulizia), 0)), fee: r2(att.reduce((s, p) => s + Number(p.fee), 0)), netto: r2(att.reduce((s, p) => s + Number(p.netto), 0)),
+    pulizia: r2(att.reduce((s, p) => s + Number(p.pulizia), 0)), fee: r2(att.reduce((s, p) => s + Number(p.fee), 0)), netto: r2(pren.reduce((s, p) => s + nettoDi(p), 0)),
     spese: r2(righeSpese.reduce((s, x) => s + Number(x.importo), 0)),
     tassaRiscossa: r2([...riscossa.values()].reduce((s, x) => s + x.importo, 0)), tassaVersata: r2(versamenti.reduce((s, v) => s + Number(v.versato ?? 0), 0)),
     prenotazioni: pren.length,

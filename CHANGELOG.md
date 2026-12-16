@@ -6,6 +6,7 @@
 - Prenotazione cancellata: pulsante «Elimina» (solo Titolare), con cestino di 30 giorni. Si rifiuta se ci sono pagamenti, documenti o schedine inviate.
 - Resoconto annuale: accanto al lordo c'è il netto (mesi, confronto, canali, regime, Excel).
 - Resoconto annuale: esportazione in PDF.
+- La penale delle cancellate conta negli incassi (lordo e netto, mese del check-in) in lista, Dashboard, Rendiconti, Resoconto e file per il commercialista; non conta come notte o prenotazione.
 
 ## 2026-12-10
 

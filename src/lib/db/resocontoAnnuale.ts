@@ -2,6 +2,7 @@
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import { getDb } from './index';
 import { alloggi, prenotazioni } from './schema';
+import { STATO_PENALE, importiPenale } from '../statiPrenotazione';
 import { costruisciResoconto, type Resoconto, type RigaResoconto } from '../resocontoAnnuale';
 
 export async function leggiResoconto(anno: number, immobiliAmmessi: string[] | 'tutti'): Promise<Resoconto> {
@@ -9,12 +10,14 @@ export async function leggiResoconto(anno: number, immobiliAmmessi: string[] | '
   const ammessi = immobiliAmmessi === 'tutti' ? undefined : inArray(alloggi.immobile_id, immobiliAmmessi.length ? immobiliAmmessi : ['00000000-0000-0000-0000-000000000000']);
   const righe = await db.select({
     checkin: prenotazioni.checkin, checkout: prenotazioni.checkout, canale: prenotazioni.canale, alloggio: alloggi.nome,
-    ospiti: prenotazioni.numero_ospiti, regime: prenotazioni.regime_prenotazione, lordo: prenotazioni.lordo, netto: prenotazioni.netto_proprietario, imposta: alloggi.imposta_soggiorno_importo, impostaMax: alloggi.imposta_soggiorno_max_notti,
+    ospiti: prenotazioni.numero_ospiti, regime: prenotazioni.regime_prenotazione, stato: prenotazioni.stato, penaleImporto: prenotazioni.penale_importo, lordo: prenotazioni.lordo, netto: prenotazioni.netto_proprietario, imposta: alloggi.imposta_soggiorno_importo, impostaMax: alloggi.imposta_soggiorno_max_notti,
   }).from(prenotazioni).innerJoin(alloggi, eq(alloggi.id, prenotazioni.alloggio_id))
-    .where(and(eq(prenotazioni.stato, 'Attiva'), lte(prenotazioni.checkin, `${anno}-12-31`), gte(prenotazioni.checkout, `${anno}-01-01`), ammessi));
+    .where(and(inArray(prenotazioni.stato, ['Attiva', STATO_PENALE]), lte(prenotazioni.checkin, `${anno}-12-31`), gte(prenotazioni.checkout, `${anno}-01-01`), ammessi));
   const attivi = await db.select({ id: alloggi.id }).from(alloggi).where(and(eq(alloggi.attivo, true), ammessi));
   const rr: RigaResoconto[] = righe.map((r) => ({
-    checkin: r.checkin, checkout: r.checkout, canale: r.canale, alloggio: r.alloggio, ospiti: r.ospiti, regime: r.regime, lordo: Number(r.lordo), netto: Number(r.netto),
+    checkin: r.checkin, checkout: r.checkout, canale: r.canale, alloggio: r.alloggio, ospiti: r.ospiti, regime: r.regime, ...(r.stato === STATO_PENALE
+      ? { penale: true, lordo: importiPenale(r.penaleImporto).lordo, netto: importiPenale(r.penaleImporto).nettoProprietario }
+      : { lordo: Number(r.lordo), netto: Number(r.netto) }),
     impostaImporto: Number(r.imposta ?? 0), impostaMaxNotti: r.impostaMax ?? null,
   }));
   return costruisciResoconto(anno, rr, attivi.length);

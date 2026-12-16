@@ -72,3 +72,11 @@ describe.skipIf(!(process.env.RUN_DB_TESTS === '1' && url))('resoconto annuale =
     }
   }, 120_000);
 });
+
+describe('penale', () => {
+  it('entra in lordo e netto, non in prenotazioni, notti e tassa', () => {
+    const c = costruisciResoconto(2026, [r({ netto: 200 }), r({ checkin: '2026-03-20', checkout: '2026-03-22', lordo: 50, netto: 50, penale: true })], 1);
+    expect(c.totali).toMatchObject({ prenotazioni: 1, lordo: 350, netto: 250, tassa: 12, nottiOccupate: 3 });
+    expect(c.perCanale).toEqual([{ canale: 'Diretto', prenotazioni: 1, lordo: 350, netto: 250 }]);
+  });
+});

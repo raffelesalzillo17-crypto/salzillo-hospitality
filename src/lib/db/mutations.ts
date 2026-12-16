@@ -516,7 +516,10 @@ export async function eliminaPrenotazione(id: string, eliminatoDa?: string) {
   if (!nonAttiva(r.stato)) throw new Error('Si elimina solo una prenotazione cancellata: prima usa «Cancella».');
   const [pag] = await db.select({ n: sql<number>`count(*)` }).from(pagamenti).where(eq(pagamenti.prenotazione_id, id));
   if (Number(pag.n) > 0) throw new Error('Ha pagamenti registrati: resta in lista come cancellata (non conta nei totali).');
-  const [doc] = await db.select({ n: sql<number>`count(*)` }).from(documenti).where(eq(documenti.prenotazione_id, id));
+  // Fermano solo i documenti degli ospiti (quelli visibili nella scheda) e le ricevute della Polizia: preventivi,
+  // conferme e contratti generati dal gestionale restano su Drive, si scollegano soltanto.
+  const [doc] = await db.select({ n: sql<number>`count(*)` }).from(documenti)
+    .where(and(eq(documenti.prenotazione_id, id), sql`${documenti.tipo} in ('Documento identità', 'Ricevuta Alloggiati')`));
   if (Number(doc.n) > 0) throw new Error('Ha documenti allegati: toglili dalla scheda, poi eliminala.');
   const sch = await db.select({ stato: schedine.stato }).from(schedine).where(eq(schedine.prenotazione_id, id));
   if (sch.some((x) => x.stato !== 'Da inviare')) throw new Error('Ha schedine già inviate: va conservata.');
@@ -530,6 +533,7 @@ export async function eliminaPrenotazione(id: string, eliminatoDa?: string) {
     db.delete(pulizie).where(and(eq(pulizie.prenotazione_id, id), isNull(pulizie.confermata_il))),
     // Le pulizie già fatte restano (con il loro pagamento), solo scollegate.
     db.update(pulizie).set({ prenotazione_id: null }).where(eq(pulizie.prenotazione_id, id)),
+    db.update(documenti).set({ prenotazione_id: null }).where(eq(documenti.prenotazione_id, id)),
     db.update(preventivi).set({ prenotazione_id: null }).where(eq(preventivi.prenotazione_id, id)),
     db.update(notifiche).set({ prenotazione_id: null }).where(eq(notifiche.prenotazione_id, id)),
     db.delete(conflittiCalendario).where(eq(conflittiCalendario.prenotazione_id, id)),

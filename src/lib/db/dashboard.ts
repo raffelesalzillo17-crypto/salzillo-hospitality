@@ -20,6 +20,8 @@ export type RigaImmobile = {
   immobileId: string; immobile: string; proprietario: string; alloggiAttivi: number; prenotazioni: number;
   lordo: number; commissioni: number; cedolare: number; pulizia: number; nettoProprietario: number; spese: number; nettoDopoSpese: number;
   tassaRiscossa: number; nottiOccupate: number; occupazione: number; nottiPrenotazioni: number; prezzoMedioNotte: number;
+  /** Lordo dei soli soggiorni (senza penali): serve al prezzo medio a notte. */
+  lordoSoggiorni: number;
 };
 export type Totali = Omit<RigaImmobile, 'immobileId' | 'immobile' | 'proprietario'>;
 
@@ -53,13 +55,15 @@ export async function riepilogoDashboard(anno: number, mese: number, proprietari
       notti += Math.max(0, Math.round((Date.parse(a1) - Date.parse(da1)) / 864e5));
     }
     const nAll = attivi.find((a) => a.immobile === i.id)?.n ?? 0;
-    const nottiPren = rend.righe.reduce((s, r) => s + Math.max(1, Math.round((Date.parse(r.checkout) - Date.parse(r.checkin)) / 864e5)), 0);
+    const soggiorni = rend.righe.filter((r) => !r.penale);
+    const lordoSoggiorni = soggiorni.reduce((s, r) => s + Number(r.lordo), 0);
+    const nottiPren = soggiorni.reduce((s, r) => s + Math.max(1, Math.round((Date.parse(r.checkout) - Date.parse(r.checkin)) / 864e5)), 0);
     righe.push({
       immobileId: i.id, immobile: i.nome, proprietario: i.prop, alloggiAttivi: nAll, prenotazioni: t.numPrenotazioni,
       lordo: r2(t.lordo), commissioni: r2(t.commissione), cedolare: r2(t.cedolare), pulizia: r2(t.costoPulizia), nettoProprietario: r2(t.nettoProprietario),
       spese: r2(t.totSpese), nettoDopoSpese: r2(t.nettoFinale), tassaRiscossa: r2(t.impostaSoggiorno),
       nottiOccupate: notti, occupazione: nAll ? Math.round((notti / (nAll * giorni)) * 1000) / 10 : 0,
-      nottiPrenotazioni: nottiPren, prezzoMedioNotte: nottiPren ? r2(t.lordo / nottiPren) : 0,
+      nottiPrenotazioni: nottiPren, lordoSoggiorni: r2(lordoSoggiorni), prezzoMedioNotte: nottiPren ? r2(lordoSoggiorni / nottiPren) : 0,
     });
   }
 
@@ -73,7 +77,7 @@ export async function riepilogoDashboard(anno: number, mese: number, proprietari
     spese: somma('spese'), nettoDopoSpese: somma('nettoDopoSpese'), tassaRiscossa: somma('tassaRiscossa'),
     nottiOccupate: righe.reduce((s, r) => s + r.nottiOccupate, 0),
     occupazione: alloggiTot ? Math.round((righe.reduce((s, r) => s + r.nottiOccupate, 0) / (alloggiTot * giorni)) * 1000) / 10 : 0,
-    nottiPrenotazioni: nottiPrenTot, prezzoMedioNotte: nottiPrenTot ? r2(righe.reduce((s, r) => s + r.lordo, 0) / nottiPrenTot) : 0,
+    nottiPrenotazioni: nottiPrenTot, lordoSoggiorni: somma('lordoSoggiorni'), prezzoMedioNotte: nottiPrenTot ? r2(somma('lordoSoggiorni') / nottiPrenTot) : 0,
   };
   return { anno, mese, immobili: righe, totali };
 }

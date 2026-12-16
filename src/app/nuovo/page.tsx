@@ -9,7 +9,7 @@ import { DettaglioPrenotazione, FormPrenotazione } from './componenti/prenotazio
 import { FormPreventivo } from './componenti/preventivo';
 import { PromemoriaBox } from './componenti/promemoria';
 import { CANALI_SCELTA } from '@/lib/canali';
-import { nonAttiva } from '@/lib/statiPrenotazione';
+import { nonAttiva, importiPenale, STATO_PENALE } from '@/lib/statiPrenotazione';
 import { MigrazioneNoTax } from './componenti/migrazioneNoTax';
 import { Guida } from './componenti/guida';
 import { MenuLaterale } from './componenti/menu';
@@ -438,7 +438,9 @@ export default function Nuovo() {
         }).sort((a, b) => fPren.periodo === 'passato' ? b.checkin.localeCompare(a.checkin) : a.checkin.localeCompare(b.checkin));
         // Cancellate e no-show restano in lista ma non si sommano: quei soldi non entrano.
         const contate = lista.filter((p) => !nonAttiva(p.stato));
-        const somma = contate.reduce((s, p) => ({ lordo: s.lordo + p.lordo, utile: s.utile + p.utile }), { lordo: 0, utile: 0 });
+        // Della cancellata con penale conta solo la penale.
+        const incassi = (p: typeof lista[number]) => p.stato === STATO_PENALE ? importiPenale(p.penaleImporto) : nonAttiva(p.stato) ? importiPenale(0) : p;
+        const somma = lista.reduce((s, p) => ({ lordo: s.lordo + incassi(p).lordo, utile: s.utile + incassi(p).utile }), { lordo: 0, utile: 0 });
         const nomiAlloggi = [...new Set(dati.prenotazioni.map((p) => p.alloggio))].sort();
         return (
           <div className="card">
@@ -486,7 +488,7 @@ export default function Nuovo() {
                                     const intest = ['Check-in', 'Check-out', 'Notti', 'Ospite', 'Alloggio', 'Canale', 'Regime fiscale', 'Ospiti', 'Stato', ...(conSoldi ? ['Lordo', 'Utile', 'Incassato', 'Da incassare'] : [])];
                   const incassato = (p: typeof lista[number]) => p.pagamenti.reduce((s, x) => s + (x.tipo === 'Rimborso' ? -x.importo : x.importo), 0);
                   const righe: (string | number | null)[][] = lista.map((p) => [p.checkin, p.checkout, notti(p.checkin, p.checkout), p.ospite, p.alloggio, p.canale, p.regimePrenotazione ?? 'Ordinario', p.numeroOspiti, p.stato,
-                    ...(conSoldi ? [p.lordo, p.utile, incassato(p), Math.max(0, p.lordo - incassato(p))] : [])]);
+                    ...(conSoldi ? [p.stato === STATO_PENALE ? incassi(p).lordo : p.lordo, p.stato === STATO_PENALE ? incassi(p).utile : p.utile, incassato(p), Math.max(0, (nonAttiva(p.stato) ? incassi(p).lordo : p.lordo) - incassato(p))] : [])]);
                   if (conSoldi) righe.push(['Totale (' + contate.length + ', senza cancellate)', '', '', '', '', '', '', '', '', somma.lordo, somma.utile, '', '']);
                   scaricaTabella('prenotazioni', fmt, intest, righe).catch((e) => alert(e instanceof Error ? e.message : String(e)));
                 }}>{fmt === 'xlsx' ? '⬇ Excel' : '⬇ CSV'}</button>
@@ -501,7 +503,7 @@ export default function Nuovo() {
                     <tr key={p.id} onClick={() => setPrenSel(p)}>
                       <td className="c-in">{dataIt(p.checkin)}</td><td className="c-out">{dataIt(p.checkout)}</td><td className="num c-notti">{notti(p.checkin, p.checkout)}<span className="solo-scheda">{notti(p.checkin, p.checkout) === 1 ? 'notte' : 'notti'}</span></td><td className="c-ospite">{p.ospite}{p.regimePrenotazione && p.regimePrenotazione !== 'Ordinario' ? <div><ChipRegime p={p} /></div> : null}</td><td className="c-all">{p.alloggio}</td>
                       <td className="c-can"><span className="chip" style={{ background: (CANALE_COLOR[p.canale] || '#888') + '22', color: CANALE_COLOR[p.canale] || '#888' }}>{p.canale}</span></td>
-                      <td className="num c-lordo">{eur(p.lordo)}</td><td className="num strong c-utile">{eur(p.utile)}</td>
+                      <td className="num c-lordo">{p.stato === STATO_PENALE ? <>{eur(incassi(p).lordo)} <small>penale</small></> : eur(p.lordo)}</td><td className="num strong c-utile">{eur(p.stato === STATO_PENALE ? incassi(p).utile : p.utile)}</td>
                       <td className="c-stato"><span>{p.stato === 'Attiva' ? '✅' : p.stato === 'In attesa di conferma' ? '⏳' : '❌'} <small>{p.stato}</small></span></td>
                     </tr>
                   ))}

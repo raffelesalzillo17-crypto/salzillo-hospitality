@@ -41,7 +41,7 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
         </span>
       </div>
       <p className="sub" style={{ marginTop: -4 }}>
-        Prenotazioni attive, assegnate al mese del check-in (come Dashboard e Rendiconti: i totali coincidono). Occupazione = notti occupate / (alloggi attivi × giorni);
+        Prenotazioni attive, assegnate al mese del check-in (come Dashboard e Rendiconti: i totali coincidono); delle cancellate con penale entra la penale. Occupazione = notti occupate / (alloggi attivi × giorni);
         per il confronto si usa lo stesso numero di alloggi attivi di oggi.
         Netto = lordo meno commissioni, cedolare, pulizia e gestione; le spese non sono tolte.
       </p>

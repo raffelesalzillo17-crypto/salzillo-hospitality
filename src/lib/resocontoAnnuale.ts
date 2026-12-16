@@ -12,6 +12,8 @@ export type RigaResoconto = {
   checkin: string; checkout: string; canale: string; alloggio: string; ospiti: number; lordo: number;
   /** Netto del proprietario (lordo meno commissioni, cedolare, pulizia e gestione), come in Dashboard e Rendiconti. Le spese non sono tolte. */
   netto?: number;
+  /** Cancellata con penale: `lordo` e `netto` sono la penale; non conta come soggiorno. */
+  penale?: boolean;
   impostaImporto: number; impostaMaxNotti: number | null;
   /** Regime della prenotazione (punto 3): 'No Tax' = esente da ogni imposta, tassa di soggiorno compresa. */
   regime?: string;
@@ -49,6 +51,8 @@ export function nottiNelMese(r: Pick<RigaResoconto, 'checkin' | 'checkout'>, ann
   return Math.max(0, giorni(a, b));
 }
 
+const soggiorni = (righe: RigaResoconto[]) => righe.filter((r) => !r.penale);
+
 /** `righe` = prenotazioni attive che toccano l'anno (check-in nell'anno o soggiorno a cavallo). */
 export function costruisciResoconto(anno: number, righe: RigaResoconto[], alloggiAttivi: number): Resoconto {
   const mesi: MeseResoconto[] = [];
@@ -57,20 +61,20 @@ export function costruisciResoconto(anno: number, righe: RigaResoconto[], allogg
   const perRegime = new Map<string, { prenotazioni: number; lordo: number; netto: number; tassa: number }>();
   for (let m = 1; m <= 12; m++) {
     const delMese = righe.filter((r) => r.checkin.startsWith(`${anno}-${String(m).padStart(2, '0')}`));
-    const notti = righe.reduce((s, r) => s + nottiNelMese(r, anno, m), 0);
-    const tassa = r2(delMese.reduce((s, r) => s + tassaPrenotazione(r), 0));
+    const notti = soggiorni(righe).reduce((s, r) => s + nottiNelMese(r, anno, m), 0);
+    const tassa = r2(soggiorni(delMese).reduce((s, r) => s + tassaPrenotazione(r), 0));
     const lordo = r2(delMese.reduce((s, r) => s + r.lordo, 0));
     const netto = r2(delMese.reduce((s, r) => s + (r.netto ?? 0), 0));
     mesi.push({
-      mese: m, prenotazioni: delMese.length, lordo, netto, tassa, nottiOccupate: notti,
+      mese: m, prenotazioni: soggiorni(delMese).length, lordo, netto, tassa, nottiOccupate: notti,
       occupazione: alloggiAttivi ? Math.round((notti / (alloggiAttivi * giorniDelMese(anno, m))) * 1000) / 10 : 0,
     });
     for (const r of delMese) {
       const c = perCanale.get(r.canale) ?? { prenotazioni: 0, lordo: 0, netto: 0 };
-      c.prenotazioni++; c.lordo = r2(c.lordo + r.lordo); c.netto = r2(c.netto + (r.netto ?? 0)); perCanale.set(r.canale, c);
+      if (!r.penale) c.prenotazioni++; c.lordo = r2(c.lordo + r.lordo); c.netto = r2(c.netto + (r.netto ?? 0)); perCanale.set(r.canale, c);
       const reg = perRegime.get(r.regime ?? 'Ordinario') ?? { prenotazioni: 0, lordo: 0, netto: 0, tassa: 0 };
-      reg.prenotazioni++; reg.lordo = r2(reg.lordo + r.lordo); reg.netto = r2(reg.netto + (r.netto ?? 0)); reg.tassa = r2(reg.tassa + tassaPrenotazione(r)); perRegime.set(r.regime ?? 'Ordinario', reg);
-      const t = tassaPrenotazione(r);
+      if (!r.penale) reg.prenotazioni++; reg.lordo = r2(reg.lordo + r.lordo); reg.netto = r2(reg.netto + (r.netto ?? 0)); reg.tassa = r2(reg.tassa + (r.penale ? 0 : tassaPrenotazione(r))); perRegime.set(r.regime ?? 'Ordinario', reg);
+      const t = r.penale ? 0 : tassaPrenotazione(r);
       if (t) {
         const v = tassaAll.get(r.alloggio) ?? Array(12).fill(0);
         v[m - 1] = r2(v[m - 1] + t); tassaAll.set(r.alloggio, v);
@@ -111,7 +115,7 @@ type FoglioDati = { nome: string; intestazioni: string[]; righe: (string | numbe
 /** I fogli del resoconto (Excel o CSV): mesi, canali, tassa per alloggio e confronto con l'anno prima. */
 export function fogliResoconto(c: Resoconto, p: Resoconto): FoglioDati[] {
   const conf = confrontoAnni(c, p);
-  const nota = [`Criteri: prenotazioni attive, assegnate al mese del check-in. Occupazione = notti occupate / (alloggi attivi × giorni). Alloggi attivi oggi: ${c.alloggiAttivi} (lo stesso numero è usato per ${p.anno}).`];
+  const nota = [`Criteri: prenotazioni attive, assegnate al mese del check-in; delle cancellate con penale entra la penale in lordo e netto. Occupazione = notti occupate / (alloggi attivi × giorni). Alloggi attivi oggi: ${c.alloggiAttivi} (lo stesso numero è usato per ${p.anno}).`];
   return [
     {
       nome: 'Mesi', intestazioni: ['Mese', 'Prenotazioni', 'Incasso lordo', 'Netto', 'Tassa di soggiorno', 'Notti occupate', 'Occupazione %', `Incasso lordo ${p.anno}`, `Netto ${p.anno}`, `Occupazione % ${p.anno}`],

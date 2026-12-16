@@ -25,11 +25,11 @@ if (url) process.env.DATABASE_URL = url;
 describe.skipIf(!attivo)('elimina prenotazione (database reale, dati finti)', () => {
   it('rifiuta l\'attiva e quella con pagamenti; elimina la cancellata e la ripristina', async () => {
     const { getDb } = await import('../src/lib/db');
-    const { alloggi, cestino, immobili, ospiti, pagamenti, prenotazioni } = await import('../src/lib/db/schema');
+    const { alloggi, cestino, documenti, immobili, ospiti, pagamenti, prenotazioni } = await import('../src/lib/db/schema');
     const { eliminaPrenotazione } = await import('../src/lib/db/mutations');
     const { ripristinaDalCestino } = await import('../src/lib/db/registro');
     const db = getDb();
-    let alId = ''; let ospId = ''; let prenId = '';
+    let alId = ''; let ospId = ''; let prenId = ''; let docId = '';
     const leggi = () => db.select().from(prenotazioni).where(eq(prenotazioni.id, prenId));
     try {
       const [imm] = await db.select({ id: immobili.id }).from(immobili).limit(1);
@@ -43,13 +43,17 @@ describe.skipIf(!attivo)('elimina prenotazione (database reale, dati finti)', ()
       await expect(eliminaPrenotazione(prenId)).rejects.toThrow('pagamenti');
       await db.delete(pagamenti).where(eq(pagamenti.id, pag.id));
 
+      // un PDF generato dal gestionale non blocca: si scollega
+      const [conf] = await db.insert(documenti).values({ tipo: 'Conferma prenotazione', nome: 'FintoConfermaElimina', prenotazione_id: prenId }).returning(); docId = conf.id;
       await eliminaPrenotazione(prenId);
+      expect((await db.select().from(documenti).where(eq(documenti.id, docId)))[0].prenotazione_id).toBeNull();
       expect((await leggi()).length).toBe(0);
       const [voce] = await db.select().from(cestino).where(eq(cestino.entita_id, prenId));
       expect(voce.tipo).toBe('prenotazione');
       await ripristinaDalCestino(voce.id);
       expect((await leggi())[0]).toMatchObject({ stato: 'Cancellata', checkin: '2099-07-10', lordo: '300.00' });
     } finally {
+      if (docId) await db.delete(documenti).where(eq(documenti.id, docId));
       if (prenId) {
         await db.delete(pagamenti).where(eq(pagamenti.prenotazione_id, prenId));
         await db.delete(prenotazioni).where(eq(prenotazioni.id, prenId));

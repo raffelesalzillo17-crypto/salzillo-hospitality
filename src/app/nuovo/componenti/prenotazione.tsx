@@ -290,7 +290,7 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, titolare, puo
   }
 
   async function elimina() {
-    if (!confirm(`Eliminare la prenotazione di ${p.ospite} (${dataIt(p.checkin)} → ${dataIt(p.checkout)})? Sparisce dalla lista${p.stato === 'Cancellata con penale' ? ' insieme alla penale annotata' : ''}. Resta 30 giorni nel cestino.`)) return;
+    if (!confirm(`Eliminare la prenotazione di ${p.ospite} (${dataIt(p.checkin)} → ${dataIt(p.checkout)})? Sparisce dalla lista${p.stato === 'Cancellata con penale' ? ' e la penale non conta più negli incassi' : ''}. Resta 30 giorni nel cestino.`)) return;
     setBusy(true); setErr('');
     try {
       await api('elimina-prenotazione', { id: p.id });

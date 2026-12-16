@@ -19,6 +19,7 @@ import {
   scadenze, pulizie, schedine, pagamenti, preventivi, eventiLocali, prezziPeriodo, utenti, documenti,
   richiestePubbliche, blocchiCalendario, linkUtili,
 } from './schema';
+import { STATO_PENALE, importiPenale } from '../statiPrenotazione';
 
 // Il Tulipano e Stanza Rosa condividono lo stabile di Via Clanio 60 — vanno viste vicine
 // nel calendario invece che separate dall'ordine alfabetico (che mette Rosa per ultima).
@@ -499,16 +500,16 @@ async function sintesiRendiconto(
   const [daISO, aISO] = estremiMese(anno, mese);
   const conds = [
     gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO),
-    inArray(prenotazioni.stato, stati as never[]),
+    inArray(prenotazioni.stato, [...stati, STATO_PENALE] as never[]),
   ];
   if (proprietarioId) conds.push(eq(immobili.proprietario_id, proprietarioId));
   if (ambito?.immobileId) conds.push(eq(immobili.id, ambito.immobileId));
   if (ambito?.alloggioId) conds.push(eq(alloggi.id, ambito.alloggioId));
   const [row] = await db
     .select({
-      n: sql<number>`count(*)::int`.as('n'),
-      lordo: sql<number>`coalesce(sum(${prenotazioni.lordo}), 0)`.as('lordo'),
-      nettoProprietario: sql<number>`coalesce(sum(${prenotazioni.netto_proprietario}), 0)`.as('netto_proprietario'),
+      n: sql<number>`(count(*) filter (where ${prenotazioni.stato} <> ${STATO_PENALE}))::int`.as('n'),
+      lordo: sql<number>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo}, 0) else ${prenotazioni.lordo} end), 0)`.as('lordo'),
+      nettoProprietario: sql<number>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo}, 0) else ${prenotazioni.netto_proprietario} end), 0)`.as('netto_proprietario'),
     })
     .from(prenotazioni)
     .innerJoin(alloggi, eq(alloggi.id, prenotazioni.alloggio_id))
@@ -556,14 +557,15 @@ export async function rendicontoProprietarioDb(
 
   const righeConds = [
     gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO),
-    eq(prenotazioni.stato, 'Attiva'),
+    inArray(prenotazioni.stato, ['Attiva', STATO_PENALE]),
   ];
   if (proprietarioId) righeConds.push(eq(immobili.proprietario_id, proprietarioId));
   if (ambito?.immobileId) righeConds.push(eq(immobili.id, ambito.immobileId));
   if (ambito?.alloggioId) righeConds.push(eq(alloggi.id, ambito.alloggioId));
 
-  const righe = await db
+  const trovate = await db
     .select({
+      stato: prenotazioni.stato, penaleImporto: prenotazioni.penale_importo,
       id: prenotazioni.id, checkin: prenotazioni.checkin, checkout: prenotazioni.checkout,
       alloggio: alloggi.nome, immobile: immobili.nome, canale: prenotazioni.canale,
       numeroOspiti: prenotazioni.numero_ospiti,
@@ -580,6 +582,15 @@ export async function rendicontoProprietarioDb(
     .innerJoin(ospiti, eq(ospiti.id, prenotazioni.ospite_id))
     .where(and(...righeConds))
     .orderBy(prenotazioni.checkin);
+  // La riga con penale porta solo la penale; una penale senza importo non compare.
+  const righe = trovate.filter((r) => r.stato !== STATO_PENALE || Number(r.penaleImporto) > 0).map((r) => {
+    if (r.stato !== STATO_PENALE) return { ...r, penale: false };
+    const i = importiPenale(r.penaleImporto);
+    return {
+      ...r, penale: true,
+      lordo: String(i.lordo), commissione: '0', cedolare: '0', costoPulizia: '0', feeGestione: '0', utile: String(i.utile), nettoProprietario: String(i.nettoProprietario),
+    };
+  });
 
   const speseConds = [gte(spese.data, daISO), lte(spese.data, aISO)];
   if (proprietarioId) speseConds.push(eq(immobili.proprietario_id, proprietarioId));
@@ -594,6 +605,7 @@ export async function rendicontoProprietarioDb(
   // imposta di soggiorno per prenotazione: notti (cap max) × persone × importo/persona/notte
   const nottiDi = (ci: string, co: string) => Math.max(1, Math.round((Date.parse(co) - Date.parse(ci)) / 864e5));
   const impostaDi = (r: typeof righe[number]) => {
+    if (r.penale) return 0;
     if (r.regime === 'No Tax') return 0; // regime No Tax: esente da ogni imposta, tassa di soggiorno compresa (23/11/2026)
     const imp = Number(r.impostaSoggiornoImporto);
     if (!imp) return 0;
@@ -633,9 +645,9 @@ export async function rendicontoProprietarioDb(
       tipo: ambito?.alloggioId ? 'alloggio' : ambito?.immobileId ? 'immobile' : 'tutto',
       immobileId: ambito?.immobileId ?? null, alloggioId: ambito?.alloggioId ?? null,
     },
-    righe: righe.map((r) => ({ ...r, ospite: `${r.ospiteNome} ${r.ospiteCognome}`.trim(), impostaSoggiorno: impostaDi(r) })),
+    righe: righe.map((r) => ({ ...r, ospite: `${r.ospiteNome} ${r.ospiteCognome}`.trim() + (r.penale ? ' (penale)' : ''), impostaSoggiorno: impostaDi(r) })),
     spese: speseRighe,
-    totali: { ...t, totSpese, nettoFinale, numPrenotazioni: righe.length },
+    totali: { ...t, totSpese, nettoFinale, numPrenotazioni: righe.filter((r) => !r.penale).length },
     confronti: {
       meseScorso: { anno: annoMesePrec, mese: mesePrec, ...meseScorso },
       annoScorso: { anno: anno - 1, mese, ...annoScorso },
@@ -708,15 +720,15 @@ export async function riepilogoMeseDb(anno: number, mese: number) {
     .select({
       immobile: immobili.nome,
       proprietario: proprietari.nome,
-      prenotazioni: sql<number>`count(*)::int`.as('prenotazioni'),
-      lordo: sql<string>`coalesce(sum(${prenotazioni.lordo}),0)`.as('lordo'),
-      utile: sql<string>`coalesce(sum(${prenotazioni.utile}),0)`.as('utile'),
-      nettoProprietario: sql<string>`coalesce(sum(${prenotazioni.netto_proprietario}),0)`.as('netto_proprietario'),
+      prenotazioni: sql<number>`(count(*) filter (where ${prenotazioni.stato} <> ${STATO_PENALE}))::int`.as('prenotazioni'),
+      lordo: sql<string>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo},0) else ${prenotazioni.lordo} end),0)`.as('lordo'),
+      utile: sql<string>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo},0) else ${prenotazioni.utile} end),0)`.as('utile'),
+      nettoProprietario: sql<string>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo},0) else ${prenotazioni.netto_proprietario} end),0)`.as('netto_proprietario'),
     })
     .from(prenotazioni)
     .innerJoin(alloggi, eq(alloggi.id, prenotazioni.alloggio_id))
     .innerJoin(immobili, eq(immobili.id, alloggi.immobile_id))
     .innerJoin(proprietari, eq(proprietari.id, immobili.proprietario_id))
-    .where(and(gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO), eq(prenotazioni.stato, 'Attiva')))
+    .where(and(gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO), inArray(prenotazioni.stato, ['Attiva', STATO_PENALE])))
     .groupBy(immobili.nome, proprietari.nome);
 }
