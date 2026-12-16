@@ -12,6 +12,7 @@ export type RigaResoconto = {
   checkin: string; checkout: string; canale: string; alloggio: string; ospiti: number; lordo: number;
   /** Netto del proprietario (lordo meno commissioni, cedolare, pulizia e gestione), come in Dashboard e Rendiconti. Le spese non sono tolte. */
   netto?: number;
+  commissione?: number; cedolare?: number; pulizia?: number; gestione?: number; immobile?: string;
   /** Cancellata con penale: `lordo` e `netto` sono la penale; non conta come soggiorno. */
   penale?: boolean;
   impostaImporto: number; impostaMaxNotti: number | null;
@@ -22,6 +23,9 @@ export type RigaResoconto = {
 export type MeseResoconto = { mese: number; prenotazioni: number; lordo: number; netto: number; tassa: number; nottiOccupate: number; occupazione: number };
 export type Resoconto = {
   anno: number; alloggiAttivi: number;
+  /** Immobili con almeno una riga nell'anno, e quanto è stato tolto dal lordo per arrivare al netto. */
+  immobili: string[];
+  trattenute: { commissione: number; cedolare: number; pulizia: number; gestione: number };
   mesi: MeseResoconto[];
   totali: { prenotazioni: number; lordo: number; netto: number; tassa: number; nottiOccupate: number; occupazione: number };
   perCanale: { canale: string; prenotazioni: number; lordo: number; netto: number }[];
@@ -83,8 +87,12 @@ export function costruisciResoconto(anno: number, righe: RigaResoconto[], allogg
   }
   const nottiTot = mesi.reduce((s, x) => s + x.nottiOccupate, 0);
   const giorniAnno = mesi.reduce((s, x, i) => s + giorniDelMese(anno, i + 1), 0);
+  const dellAnno = righe.filter((r) => r.checkin.startsWith(`${anno}-`));
+  const somma = (k: 'commissione' | 'cedolare' | 'pulizia' | 'gestione') => r2(dellAnno.reduce((s, r) => s + (r[k] ?? 0), 0));
   return {
     anno, alloggiAttivi, mesi,
+    immobili: [...new Set(dellAnno.flatMap((r) => (r.immobile ? [r.immobile] : [])))].sort(),
+    trattenute: { commissione: somma('commissione'), cedolare: somma('cedolare'), pulizia: somma('pulizia'), gestione: somma('gestione') },
     totali: {
       prenotazioni: mesi.reduce((s, x) => s + x.prenotazioni, 0), lordo: r2(mesi.reduce((s, x) => s + x.lordo, 0)), netto: r2(mesi.reduce((s, x) => s + x.netto, 0)), tassa: r2(mesi.reduce((s, x) => s + x.tassa, 0)),
       nottiOccupate: nottiTot, occupazione: alloggiAttivi ? Math.round((nottiTot / (alloggiAttivi * giorniAnno)) * 1000) / 10 : 0,

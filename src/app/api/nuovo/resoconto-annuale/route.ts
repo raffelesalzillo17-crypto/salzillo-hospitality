@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     const fogli = fogliResoconto(corrente, precedente);
     await registra(sess, 'export-resoconto', 'anno', String(anno), formato === 'csv' ? `CSV ${q.get('foglio') ?? 'mesi'}` : formato === 'pdf' ? 'PDF' : 'Excel');
     if (formato === 'pdf') {
-      const pdf = await pdfResoconto(anno, fogli);
+      const pdf = await pdfResoconto(corrente, precedente);
       return new NextResponse(new Uint8Array(pdf), {
         headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="resoconto-${anno}.pdf"`, 'Cache-Control': 'no-store' },
       });
