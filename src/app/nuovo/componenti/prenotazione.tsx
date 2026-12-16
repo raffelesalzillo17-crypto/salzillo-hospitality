@@ -5,6 +5,7 @@ import { CANALI_SCELTA, canaleConIncasso } from '@/lib/canali';
 import { REGIMI_PRENOTAZIONE } from '@/lib/regimePrenotazione';
 import type { Alloggio, DatiSch, Ospite, Prenotazione, TabelleAll } from '../tipi';
 import { MQ_TELEFONO, SCH_VUOTA, api, dataIt, eur, leggiImporto as leggiImportoTesto, neg, normAll, notti, nottiTesto, preparaFile, ridimensiona, rispostaCaricamento } from '../utilita';
+import { nonAttiva } from '@/lib/statiPrenotazione';
 import { CercaOspite } from './cercaOspite';
 import { ConfermaOspite } from './confermaOspite';
 
@@ -215,8 +216,8 @@ export function DocumentiPrenotazione({ prenotazioneId, puoModificare, schedine,
   );
 }
 
-export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocumenti, apriPagamentoSubito, recensioneDalMotore = false, onClose, onSalvato, onCambiato }: {
-  p: Prenotazione; alloggi: Alloggio[]; puoModificare: boolean; puoVedereDocumenti?: boolean; apriPagamentoSubito?: boolean; onClose: () => void; onSalvato: () => void;
+export function DettaglioPrenotazione({ p, alloggi, puoModificare, titolare, puoVedereDocumenti, apriPagamentoSubito, recensioneDalMotore = false, onClose, onSalvato, onCambiato }: {
+  p: Prenotazione; alloggi: Alloggio[]; puoModificare: boolean; titolare?: boolean; puoVedereDocumenti?: boolean; apriPagamentoSubito?: boolean; onClose: () => void; onSalvato: () => void;
   /** Pacchetto B: true quando la richiesta di recensione è gestita dal motore delle regole (fase attiva): il vecchio pulsante sparisce. */
   recensioneDalMotore?: boolean;
   /** Ricarica i dati senza chiudere la scheda (documenti e schedine appena aggiunti). */
@@ -285,6 +286,15 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
     try {
       await api('cancella-prenotazione', { id: p.id, dati: { conPenale, importoPenale: imp } });
       onSalvato();
+    } catch (e) { setErr(String(e instanceof Error ? e.message : e)); } finally { setBusy(false); }
+  }
+
+  async function elimina() {
+    if (!confirm(`Eliminare la prenotazione di ${p.ospite} (${dataIt(p.checkin)} → ${dataIt(p.checkout)})? Sparisce dalla lista${p.stato === 'Cancellata con penale' ? ' insieme alla penale annotata' : ''}. Resta 30 giorni nel cestino.`)) return;
+    setBusy(true); setErr('');
+    try {
+      await api('elimina-prenotazione', { id: p.id });
+      await onCambiato(); onClose();
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); } finally { setBusy(false); }
   }
 
@@ -383,6 +393,9 @@ export function DettaglioPrenotazione({ p, alloggi, puoModificare, puoVedereDocu
                 <button className="add" onClick={() => { setMenuAzioni(false); setModifica(true); }}>Modifica</button>
                 {p.stato === 'Attiva' && (
                   <button type="button" className="btn-cancella" onClick={() => { setMenuAzioni(false); setConfermaCanc({ conPenale: false, penale: '' }); }}>Cancella</button>
+                )}
+                {titolare && nonAttiva(p.stato) && (
+                  <button type="button" className="btn-cancella" onClick={elimina} disabled={busy}>{busy ? 'elimino…' : '🗑 Elimina'}</button>
                 )}
               </div>
             )}

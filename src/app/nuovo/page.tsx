@@ -9,6 +9,7 @@ import { DettaglioPrenotazione, FormPrenotazione } from './componenti/prenotazio
 import { FormPreventivo } from './componenti/preventivo';
 import { PromemoriaBox } from './componenti/promemoria';
 import { CANALI_SCELTA } from '@/lib/canali';
+import { nonAttiva } from '@/lib/statiPrenotazione';
 import { MigrazioneNoTax } from './componenti/migrazioneNoTax';
 import { Guida } from './componenti/guida';
 import { MenuLaterale } from './componenti/menu';
@@ -435,7 +436,9 @@ export default function Nuovo() {
           if (fPren.periodo === 'passato' && p.checkout >= oggi) return false;
           return true;
         }).sort((a, b) => fPren.periodo === 'passato' ? b.checkin.localeCompare(a.checkin) : a.checkin.localeCompare(b.checkin));
-        const somma = lista.reduce((s, p) => ({ lordo: s.lordo + p.lordo, utile: s.utile + p.utile }), { lordo: 0, utile: 0 });
+        // Cancellate e no-show restano in lista ma non si sommano: quei soldi non entrano.
+        const contate = lista.filter((p) => !nonAttiva(p.stato));
+        const somma = contate.reduce((s, p) => ({ lordo: s.lordo + p.lordo, utile: s.utile + p.utile }), { lordo: 0, utile: 0 });
         const nomiAlloggi = [...new Set(dati.prenotazioni.map((p) => p.alloggio))].sort();
         return (
           <div className="card">
@@ -484,7 +487,7 @@ export default function Nuovo() {
                   const incassato = (p: typeof lista[number]) => p.pagamenti.reduce((s, x) => s + (x.tipo === 'Rimborso' ? -x.importo : x.importo), 0);
                   const righe: (string | number | null)[][] = lista.map((p) => [p.checkin, p.checkout, notti(p.checkin, p.checkout), p.ospite, p.alloggio, p.canale, p.regimePrenotazione ?? 'Ordinario', p.numeroOspiti, p.stato,
                     ...(conSoldi ? [p.lordo, p.utile, incassato(p), Math.max(0, p.lordo - incassato(p))] : [])]);
-                  if (conSoldi) righe.push(['Totale (' + lista.length + ')', '', '', '', '', '', '', '', '', somma.lordo, somma.utile, '', '']);
+                  if (conSoldi) righe.push(['Totale (' + contate.length + ', senza cancellate)', '', '', '', '', '', '', '', '', somma.lordo, somma.utile, '', '']);
                   scaricaTabella('prenotazioni', fmt, intest, righe).catch((e) => alert(e instanceof Error ? e.message : String(e)));
                 }}>{fmt === 'xlsx' ? '⬇ Excel' : '⬇ CSV'}</button>
               ))}
@@ -504,7 +507,7 @@ export default function Nuovo() {
                   ))}
                   {lista.length === 0 && <tr><td colSpan={9} className="empty">Nessuna prenotazione con questi filtri.</td></tr>}
                   {lista.length > 0 && (
-                    <tr className="tot"><td colSpan={6} className="c-tot">Totale ({lista.length})</td>
+                    <tr className="tot"><td colSpan={6} className="c-tot">Totale ({contate.length}{contate.length !== lista.length ? ', senza cancellate' : ''})</td>
                       <td className="num c-lordo">{eur(somma.lordo)}</td><td className="num strong c-utile">{eur(somma.utile)}</td><td className="c-stato"></td></tr>
                   )}
                 </tbody>
@@ -654,7 +657,7 @@ export default function Nuovo() {
         <AlloggiatiWebBox schedine={dati.schedineAlloggiati ?? []} daVerificare={dati.schedineDaVerificare ?? []} inviate={dati.inviiAlloggiati ?? []} onCambiato={carica} />
       )}
 
-      {prenSel && <DettaglioPrenotazione p={dati.prenotazioni.find((x) => x.id === prenSel.id) ?? prenSel} alloggi={dati.alloggi} puoModificare={sess.puoModificare} puoVedereDocumenti={sess.ruolo === 'Titolare'}
+      {prenSel && <DettaglioPrenotazione p={dati.prenotazioni.find((x) => x.id === prenSel.id) ?? prenSel} alloggi={dati.alloggi} puoModificare={sess.puoModificare} titolare={sess.ruolo === 'Titolare'} puoVedereDocumenti={sess.ruolo === 'Titolare'}
         recensioneDalMotore={(dati.fasiMotore ?? []).includes('recensione')}
         onCambiato={carica}
         apriPagamentoSubito={prenSelAzione === 'pagamento'}

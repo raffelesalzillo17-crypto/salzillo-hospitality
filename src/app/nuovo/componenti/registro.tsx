@@ -9,7 +9,7 @@ import { api, notti, nottiTesto } from '../utilita';
 // riportare dati degli ospiti. Il cestino tiene per 30 giorni gli ospiti e i preventivi eliminati.
 
 const NOMI_AZIONE: Record<string, string> = {
-  'crea-prenotazione': 'Prenotazione creata', 'aggiorna-prenotazione': 'Prenotazione modificata', 'cancella-prenotazione': 'Prenotazione cancellata',
+  'crea-prenotazione': 'Prenotazione creata', 'aggiorna-prenotazione': 'Prenotazione modificata', 'cancella-prenotazione': 'Prenotazione cancellata', 'elimina-prenotazione': 'Prenotazione eliminata (nel cestino)',
   'crea-ospite': 'Ospite creato', 'aggiorna-ospite': 'Ospite modificato', 'elimina-ospite': 'Ospite eliminato (nel cestino)',
   'aggiungi-pagamento': 'Pagamento registrato', 'crea-proprietario': 'Proprietario creato', 'aggiorna-proprietario': 'Proprietario modificato',
   'elimina-proprietario': 'Proprietario eliminato', 'crea-immobile': 'Immobile creato', 'aggiorna-immobile': 'Immobile modificato',

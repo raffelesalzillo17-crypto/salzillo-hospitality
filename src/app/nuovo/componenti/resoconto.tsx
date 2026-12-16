@@ -42,6 +42,7 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
       <p className="sub" style={{ marginTop: -4 }}>
         Prenotazioni attive, assegnate al mese del check-in (come Dashboard e Rendiconti: i totali coincidono). Occupazione = notti occupate / (alloggi attivi × giorni);
         per il confronto si usa lo stesso numero di alloggi attivi di oggi.
+        Netto = lordo meno commissioni, cedolare, pulizia e gestione; le spese non sono tolte.
       </p>
       {err && <p className="err">{err}</p>}
       {caricando && !d && <p className="empty">Calcolo…</p>}
@@ -49,16 +50,16 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
         <>
           <div className="tablescroll">
             <table className="tbl full">
-              <thead><tr><th>Mese</th><th className="num">Prenotazioni</th><th className="num">Incasso lordo</th><th className="num">Tassa di soggiorno</th><th className="num">Notti</th><th className="num">Occupazione</th><th className="num">Lordo {p.anno}</th></tr></thead>
+              <thead><tr><th>Mese</th><th className="num">Prenotazioni</th><th className="num">Incasso lordo</th><th className="num">Netto</th><th className="num">Tassa di soggiorno</th><th className="num">Notti</th><th className="num">Occupazione</th><th className="num">Lordo {p.anno}</th><th className="num">Netto {p.anno}</th></tr></thead>
               <tbody>
                 {c.mesi.map((m, i) => (
                   <tr key={m.mese}>
-                    <td>{NOMI_MESI[i]}</td><td className="num">{m.prenotazioni}</td><td className="num">{eur(m.lordo)}</td><td className="num">{eur(m.tassa)}</td>
-                    <td className="num">{m.nottiOccupate}</td><td className="num">{num(m.occupazione)}%</td><td className="num">{eur(p.mesi[i].lordo)}</td>
+                    <td>{NOMI_MESI[i]}</td><td className="num">{m.prenotazioni}</td><td className="num">{eur(m.lordo)}</td><td className="num strong">{eur(m.netto)}</td><td className="num">{eur(m.tassa)}</td>
+                    <td className="num">{m.nottiOccupate}</td><td className="num">{num(m.occupazione)}%</td><td className="num">{eur(p.mesi[i].lordo)}</td><td className="num">{eur(p.mesi[i].netto)}</td>
                   </tr>
                 ))}
-                <tr className="tot"><td>Totale {c.anno}</td><td className="num">{c.totali.prenotazioni}</td><td className="num">{eur(c.totali.lordo)}</td><td className="num">{eur(c.totali.tassa)}</td>
-                  <td className="num">{c.totali.nottiOccupate}</td><td className="num">{num(c.totali.occupazione)}%</td><td className="num">{eur(p.totali.lordo)}</td></tr>
+                <tr className="tot"><td>Totale {c.anno}</td><td className="num">{c.totali.prenotazioni}</td><td className="num">{eur(c.totali.lordo)}</td><td className="num">{eur(c.totali.netto)}</td><td className="num">{eur(c.totali.tassa)}</td>
+                  <td className="num">{c.totali.nottiOccupate}</td><td className="num">{num(c.totali.occupazione)}%</td><td className="num">{eur(p.totali.lordo)}</td><td className="num">{eur(p.totali.netto)}</td></tr>
               </tbody>
             </table>
           </div>
@@ -68,7 +69,7 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
             <table className="tbl full">
               <thead><tr><th>Voce</th><th className="num">{c.anno}</th><th className="num">{p.anno}</th><th className="num">Differenza</th><th className="num">Variazione</th></tr></thead>
               <tbody>
-                {([['Prenotazioni', k.prenotazioni, false], ['Incasso lordo', k.lordo, true], ['Tassa di soggiorno', k.tassa, true], ['Notti occupate', k.nottiOccupate, false], ['Occupazione', k.occupazione, false]] as const).map(([voce, x, euro]) => (
+                {([['Prenotazioni', k.prenotazioni, false], ['Incasso lordo', k.lordo, true], ['Netto', k.netto, true], ['Tassa di soggiorno', k.tassa, true], ['Notti occupate', k.nottiOccupate, false], ['Occupazione', k.occupazione, false]] as const).map(([voce, x, euro]) => (
                   <tr key={voce}>
                     <td>{voce}</td>
                     <td className="num">{euro ? eur(x.corrente) : voce === 'Occupazione' ? `${num(x.corrente)}%` : num(x.corrente)}</td>
@@ -84,13 +85,13 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
           <h3 style={{ marginTop: 16 }}>Incassi per canale</h3>
           <div className="tablescroll">
             <table className="tbl full">
-              <thead><tr><th>Canale</th><th className="num">Prenotazioni</th><th className="num">Incasso lordo</th><th className="num">{p.anno}: prenotazioni</th><th className="num">{p.anno}: lordo</th></tr></thead>
+              <thead><tr><th>Canale</th><th className="num">Prenotazioni</th><th className="num">Incasso lordo</th><th className="num">Netto</th><th className="num">{p.anno}: prenotazioni</th><th className="num">{p.anno}: lordo</th><th className="num">{p.anno}: netto</th></tr></thead>
               <tbody>
                 {[...new Set([...c.perCanale.map((x) => x.canale), ...p.perCanale.map((x) => x.canale)])].sort().map((can) => {
                   const a = c.perCanale.find((x) => x.canale === can), b = p.perCanale.find((x) => x.canale === can);
-                  return <tr key={can}><td>{can}</td><td className="num">{a?.prenotazioni ?? 0}</td><td className="num">{eur(a?.lordo ?? 0)}</td><td className="num">{b?.prenotazioni ?? 0}</td><td className="num">{eur(b?.lordo ?? 0)}</td></tr>;
+                  return <tr key={can}><td>{can}</td><td className="num">{a?.prenotazioni ?? 0}</td><td className="num">{eur(a?.lordo ?? 0)}</td><td className="num">{eur(a?.netto ?? 0)}</td><td className="num">{b?.prenotazioni ?? 0}</td><td className="num">{eur(b?.lordo ?? 0)}</td><td className="num">{eur(b?.netto ?? 0)}</td></tr>;
                 })}
-                {c.perCanale.length === 0 && p.perCanale.length === 0 && <tr><td colSpan={5} className="empty">Nessuna prenotazione in questi due anni.</td></tr>}
+                {c.perCanale.length === 0 && p.perCanale.length === 0 && <tr><td colSpan={7} className="empty">Nessuna prenotazione in questi due anni.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -98,11 +99,11 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
           <h3 style={{ marginTop: 16 }}>Per regime fiscale</h3>
           <div className="tablescroll">
             <table className="tbl full">
-              <thead><tr><th>Regime</th><th className="num">Prenotazioni</th><th className="num">Incasso lordo</th><th className="num">Tassa di soggiorno</th><th className="num">{p.anno}: prenotazioni</th><th className="num">{p.anno}: lordo</th></tr></thead>
+              <thead><tr><th>Regime</th><th className="num">Prenotazioni</th><th className="num">Incasso lordo</th><th className="num">Netto</th><th className="num">Tassa di soggiorno</th><th className="num">{p.anno}: prenotazioni</th><th className="num">{p.anno}: lordo</th><th className="num">{p.anno}: netto</th></tr></thead>
               <tbody>
                 {[...new Set([...c.perRegime.map((x) => x.regime), ...p.perRegime.map((x) => x.regime)])].sort().map((reg) => {
                   const a = c.perRegime.find((x) => x.regime === reg), b = p.perRegime.find((x) => x.regime === reg);
-                  return <tr key={reg}><td>{reg}</td><td className="num">{a?.prenotazioni ?? 0}</td><td className="num">{eur(a?.lordo ?? 0)}</td><td className="num">{eur(a?.tassa ?? 0)}</td><td className="num">{b?.prenotazioni ?? 0}</td><td className="num">{eur(b?.lordo ?? 0)}</td></tr>;
+                  return <tr key={reg}><td>{reg}</td><td className="num">{a?.prenotazioni ?? 0}</td><td className="num">{eur(a?.lordo ?? 0)}</td><td className="num">{eur(a?.netto ?? 0)}</td><td className="num">{eur(a?.tassa ?? 0)}</td><td className="num">{b?.prenotazioni ?? 0}</td><td className="num">{eur(b?.lordo ?? 0)}</td><td className="num">{eur(b?.netto ?? 0)}</td></tr>;
                 })}
               </tbody>
             </table>

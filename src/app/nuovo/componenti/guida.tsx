@@ -99,7 +99,7 @@ const SEZIONI: Voce[] = [
     'Una rubrica di link comodi (sito vetrina, check-in, WhatsApp e quelli che aggiungi tu) da avere a portata di mano e condividere.',
   ] },
   { titolo: '🔒 Registro', chi: 'solo Titolare', righe: [
-    'Il cestino: ospiti, preventivi, spese e scadenze eliminati si recuperano per 30 giorni.',
+    'Il cestino: prenotazioni cancellate, ospiti, preventivi, spese e scadenze eliminati si recuperano per 30 giorni.',
     'Il registro di chi ha fatto cosa e quando.',
     'Il controllo che le cartelle dei documenti su Drive non siano condivise pubblicamente.',
     'La proposta di cancellare le copie dei documenti d\'identità dopo l\'invio ad Alloggiati Web (come chiede il Garante della privacy). Compaiono solo le prenotazioni con tutte le schedine inviate e la ricevuta salvata: per salvarla usa "Ricevuta del giorno" in Alloggiati Web. Confermi tu, una prenotazione alla volta.',

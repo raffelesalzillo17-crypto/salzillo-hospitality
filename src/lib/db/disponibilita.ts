@@ -17,7 +17,8 @@ import { getDb } from './index';
 import { prenotazioni, blocchiCalendario, ospiti } from './schema';
 
 /** Stati che NON occupano l'alloggio (stessa lista del vincolo nel database). */
-export const STATI_NON_BLOCCANTI = ['Cancellata', 'Cancellata con penale', 'No-show'] as const;
+import { STATI_NON_BLOCCANTI } from '../statiPrenotazione';
+export { STATI_NON_BLOCCANTI };
 
 export const NOME_VINCOLO_SOVRAPPOSIZIONE = 'prenotazioni_no_sovrapposizione';
 

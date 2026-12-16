@@ -12,8 +12,9 @@ import {
   proprietari, immobili, alloggi, ospiti, prenotazioni, pagamenti, spese, scadenze, categorieSpesa,
   pulizie, contrattiGestione, preventivi, eventiLocali, prezziPeriodo, utenti, blocchiCalendario,
   permessiImmobile, richiestePubbliche, ospitiPrenotazione, schedine, documenti,
-  calendariIcal, versamentiSoggiorno, inviiRegione, linkUtili,
+  calendariIcal, versamentiSoggiorno, inviiRegione, linkUtili, notifiche, conflittiCalendario,
 } from './schema';
+import { nonAttiva } from '../statiPrenotazione';
 import { nuovaChiaveAccesso, LUNGHEZZA_MINIMA_CHIAVE } from './auth';
 import { validaTelefono, validaEmail, validaCodiceFiscale } from '../ospitiQualita';
 import { oggiRoma, oraValida, puoSegnarsiFatta } from '../pulizieRegole';
@@ -504,6 +505,43 @@ export async function cancellaPrenotazione(id: string, conPenale: boolean, impor
     });
   }
   return r;
+}
+
+/** Toglie del tutto una prenotazione già cancellata (o no-show): la riga va nel cestino per 30 giorni.
+ *  Si rifiuta se dietro ci sono soldi, documenti o schedine inviate, o se il calendario del portale la ricreerebbe. */
+export async function eliminaPrenotazione(id: string, eliminatoDa?: string) {
+  const db = getDb();
+  const [r] = await db.select().from(prenotazioni).where(eq(prenotazioni.id, id));
+  if (!r) throw new Error('Prenotazione non trovata');
+  if (!nonAttiva(r.stato)) throw new Error('Si elimina solo una prenotazione cancellata: prima usa «Cancella».');
+  const [pag] = await db.select({ n: sql<number>`count(*)` }).from(pagamenti).where(eq(pagamenti.prenotazione_id, id));
+  if (Number(pag.n) > 0) throw new Error('Ha pagamenti registrati: resta in lista come cancellata (non conta nei totali).');
+  const [doc] = await db.select({ n: sql<number>`count(*)` }).from(documenti).where(eq(documenti.prenotazione_id, id));
+  if (Number(doc.n) > 0) throw new Error('Ha documenti allegati: toglili dalla scheda, poi eliminala.');
+  const sch = await db.select({ stato: schedine.stato }).from(schedine).where(eq(schedine.prenotazione_id, id));
+  if (sch.some((x) => x.stato !== 'Da inviare')) throw new Error('Ha schedine già inviate: va conservata.');
+  // Il controllo dei calendari non ricrea un segnaposto finché la riga cancellata esiste.
+  if ((r.note ?? '').startsWith('Importata da iCal') && r.checkout >= oggiRoma()) {
+    throw new Error('Viene dal calendario del portale: eliminandola ora tornerebbe da sola. Si può eliminare dopo la data di partenza.');
+  }
+  const [o] = await db.select({ nome: ospiti.nome, cognome: ospiti.cognome }).from(ospiti).where(eq(ospiti.id, r.ospite_id));
+  await mettiNelCestino('prenotazione', r, `Prenotazione ${o?.cognome ?? ''} ${o?.nome ?? ''} ${r.checkin} → ${r.checkout}`.replace(/\s+/g, ' '), eliminatoDa);
+  await db.batch([
+    db.delete(pulizie).where(and(eq(pulizie.prenotazione_id, id), isNull(pulizie.confermata_il))),
+    // Le pulizie già fatte restano (con il loro pagamento), solo scollegate.
+    db.update(pulizie).set({ prenotazione_id: null }).where(eq(pulizie.prenotazione_id, id)),
+    db.update(preventivi).set({ prenotazione_id: null }).where(eq(preventivi.prenotazione_id, id)),
+    db.update(notifiche).set({ prenotazione_id: null }).where(eq(notifiche.prenotazione_id, id)),
+    db.delete(conflittiCalendario).where(eq(conflittiCalendario.prenotazione_id, id)),
+    db.delete(schedine).where(eq(schedine.prenotazione_id, id)),
+    db.delete(ospitiPrenotazione).where(eq(ospitiPrenotazione.prenotazione_id, id)),
+    db.delete(prenotazioni).where(eq(prenotazioni.id, id)),
+  ]);
+  if (r.calendar_event_id) {
+    const [im] = await db.select({ calendarId: immobili.calendar_id }).from(alloggi).innerJoin(immobili, eq(immobili.id, alloggi.immobile_id)).where(eq(alloggi.id, r.alloggio_id));
+    await eliminaEventoPrenotazione(im?.calendarId ?? null, r.calendar_event_id);
+  }
+  return { ok: true };
 }
 
 // ── Preventivi ───────────────────────────────────────────────────────────────

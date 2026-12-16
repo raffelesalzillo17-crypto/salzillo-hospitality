@@ -10,19 +10,21 @@
 
 export type RigaResoconto = {
   checkin: string; checkout: string; canale: string; alloggio: string; ospiti: number; lordo: number;
+  /** Netto del proprietario (lordo meno commissioni, cedolare, pulizia e gestione), come in Dashboard e Rendiconti. Le spese non sono tolte. */
+  netto?: number;
   impostaImporto: number; impostaMaxNotti: number | null;
   /** Regime della prenotazione (punto 3): 'No Tax' = esente da ogni imposta, tassa di soggiorno compresa. */
   regime?: string;
 };
 
-export type MeseResoconto = { mese: number; prenotazioni: number; lordo: number; tassa: number; nottiOccupate: number; occupazione: number };
+export type MeseResoconto = { mese: number; prenotazioni: number; lordo: number; netto: number; tassa: number; nottiOccupate: number; occupazione: number };
 export type Resoconto = {
   anno: number; alloggiAttivi: number;
   mesi: MeseResoconto[];
-  totali: { prenotazioni: number; lordo: number; tassa: number; nottiOccupate: number; occupazione: number };
-  perCanale: { canale: string; prenotazioni: number; lordo: number }[];
+  totali: { prenotazioni: number; lordo: number; netto: number; tassa: number; nottiOccupate: number; occupazione: number };
+  perCanale: { canale: string; prenotazioni: number; lordo: number; netto: number }[];
   /** Per regime fiscale (Ordinario, Esente da tassa di soggiorno, No Tax): separato dal canale. */
-  perRegime: { regime: string; prenotazioni: number; lordo: number; tassa: number }[];
+  perRegime: { regime: string; prenotazioni: number; lordo: number; netto: number; tassa: number }[];
   /** Tassa di soggiorno per alloggio, dodici valori (gennaio → dicembre). */
   tassaPerAlloggio: { alloggio: string; mesi: number[]; totale: number }[];
 };
@@ -50,23 +52,24 @@ export function nottiNelMese(r: Pick<RigaResoconto, 'checkin' | 'checkout'>, ann
 /** `righe` = prenotazioni attive che toccano l'anno (check-in nell'anno o soggiorno a cavallo). */
 export function costruisciResoconto(anno: number, righe: RigaResoconto[], alloggiAttivi: number): Resoconto {
   const mesi: MeseResoconto[] = [];
-  const perCanale = new Map<string, { prenotazioni: number; lordo: number }>();
+  const perCanale = new Map<string, { prenotazioni: number; lordo: number; netto: number }>();
   const tassaAll = new Map<string, number[]>();
-  const perRegime = new Map<string, { prenotazioni: number; lordo: number; tassa: number }>();
+  const perRegime = new Map<string, { prenotazioni: number; lordo: number; netto: number; tassa: number }>();
   for (let m = 1; m <= 12; m++) {
     const delMese = righe.filter((r) => r.checkin.startsWith(`${anno}-${String(m).padStart(2, '0')}`));
     const notti = righe.reduce((s, r) => s + nottiNelMese(r, anno, m), 0);
     const tassa = r2(delMese.reduce((s, r) => s + tassaPrenotazione(r), 0));
     const lordo = r2(delMese.reduce((s, r) => s + r.lordo, 0));
+    const netto = r2(delMese.reduce((s, r) => s + (r.netto ?? 0), 0));
     mesi.push({
-      mese: m, prenotazioni: delMese.length, lordo, tassa, nottiOccupate: notti,
+      mese: m, prenotazioni: delMese.length, lordo, netto, tassa, nottiOccupate: notti,
       occupazione: alloggiAttivi ? Math.round((notti / (alloggiAttivi * giorniDelMese(anno, m))) * 1000) / 10 : 0,
     });
     for (const r of delMese) {
-      const c = perCanale.get(r.canale) ?? { prenotazioni: 0, lordo: 0 };
-      c.prenotazioni++; c.lordo = r2(c.lordo + r.lordo); perCanale.set(r.canale, c);
-      const reg = perRegime.get(r.regime ?? 'Ordinario') ?? { prenotazioni: 0, lordo: 0, tassa: 0 };
-      reg.prenotazioni++; reg.lordo = r2(reg.lordo + r.lordo); reg.tassa = r2(reg.tassa + tassaPrenotazione(r)); perRegime.set(r.regime ?? 'Ordinario', reg);
+      const c = perCanale.get(r.canale) ?? { prenotazioni: 0, lordo: 0, netto: 0 };
+      c.prenotazioni++; c.lordo = r2(c.lordo + r.lordo); c.netto = r2(c.netto + (r.netto ?? 0)); perCanale.set(r.canale, c);
+      const reg = perRegime.get(r.regime ?? 'Ordinario') ?? { prenotazioni: 0, lordo: 0, netto: 0, tassa: 0 };
+      reg.prenotazioni++; reg.lordo = r2(reg.lordo + r.lordo); reg.netto = r2(reg.netto + (r.netto ?? 0)); reg.tassa = r2(reg.tassa + tassaPrenotazione(r)); perRegime.set(r.regime ?? 'Ordinario', reg);
       const t = tassaPrenotazione(r);
       if (t) {
         const v = tassaAll.get(r.alloggio) ?? Array(12).fill(0);
@@ -79,7 +82,7 @@ export function costruisciResoconto(anno: number, righe: RigaResoconto[], allogg
   return {
     anno, alloggiAttivi, mesi,
     totali: {
-      prenotazioni: mesi.reduce((s, x) => s + x.prenotazioni, 0), lordo: r2(mesi.reduce((s, x) => s + x.lordo, 0)), tassa: r2(mesi.reduce((s, x) => s + x.tassa, 0)),
+      prenotazioni: mesi.reduce((s, x) => s + x.prenotazioni, 0), lordo: r2(mesi.reduce((s, x) => s + x.lordo, 0)), netto: r2(mesi.reduce((s, x) => s + x.netto, 0)), tassa: r2(mesi.reduce((s, x) => s + x.tassa, 0)),
       nottiOccupate: nottiTot, occupazione: alloggiAttivi ? Math.round((nottiTot / (alloggiAttivi * giorniAnno)) * 1000) / 10 : 0,
     },
     perRegime: [...perRegime.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([regime, x]) => ({ regime, ...x })),
@@ -96,6 +99,7 @@ export function confrontoAnni(corrente: Resoconto, precedente: Resoconto) {
   return {
     prenotazioni: delta(corrente.totali.prenotazioni, precedente.totali.prenotazioni),
     lordo: delta(corrente.totali.lordo, precedente.totali.lordo),
+    netto: delta(corrente.totali.netto, precedente.totali.netto),
     tassa: delta(corrente.totali.tassa, precedente.totali.tassa),
     nottiOccupate: delta(corrente.totali.nottiOccupate, precedente.totali.nottiOccupate),
     occupazione: delta(corrente.totali.occupazione, precedente.totali.occupazione),
@@ -110,29 +114,29 @@ export function fogliResoconto(c: Resoconto, p: Resoconto): FoglioDati[] {
   const nota = [`Criteri: prenotazioni attive, assegnate al mese del check-in. Occupazione = notti occupate / (alloggi attivi × giorni). Alloggi attivi oggi: ${c.alloggiAttivi} (lo stesso numero è usato per ${p.anno}).`];
   return [
     {
-      nome: 'Mesi', intestazioni: ['Mese', 'Prenotazioni', 'Incasso lordo', 'Tassa di soggiorno', 'Notti occupate', 'Occupazione %', `Incasso lordo ${p.anno}`, `Occupazione % ${p.anno}`],
+      nome: 'Mesi', intestazioni: ['Mese', 'Prenotazioni', 'Incasso lordo', 'Netto', 'Tassa di soggiorno', 'Notti occupate', 'Occupazione %', `Incasso lordo ${p.anno}`, `Netto ${p.anno}`, `Occupazione % ${p.anno}`],
       righe: [
-        ...c.mesi.map((m, i) => [NOMI_MESI[i], m.prenotazioni, m.lordo, m.tassa, m.nottiOccupate, m.occupazione, p.mesi[i].lordo, p.mesi[i].occupazione] as (string | number | null)[]),
-        ['Totale ' + c.anno, c.totali.prenotazioni, c.totali.lordo, c.totali.tassa, c.totali.nottiOccupate, c.totali.occupazione, p.totali.lordo, p.totali.occupazione],
+        ...c.mesi.map((m, i) => [NOMI_MESI[i], m.prenotazioni, m.lordo, m.netto, m.tassa, m.nottiOccupate, m.occupazione, p.mesi[i].lordo, p.mesi[i].netto, p.mesi[i].occupazione] as (string | number | null)[]),
+        ['Totale ' + c.anno, c.totali.prenotazioni, c.totali.lordo, c.totali.netto, c.totali.tassa, c.totali.nottiOccupate, c.totali.occupazione, p.totali.lordo, p.totali.netto, p.totali.occupazione],
       ],
       note: nota,
     },
-    { nome: 'Per canale', intestazioni: ['Canale', 'Prenotazioni', 'Incasso lordo', `Prenotazioni ${p.anno}`, `Incasso lordo ${p.anno}`],
+    { nome: 'Per canale', intestazioni: ['Canale', 'Prenotazioni', 'Incasso lordo', 'Netto', `Prenotazioni ${p.anno}`, `Incasso lordo ${p.anno}`, `Netto ${p.anno}`],
       righe: [...new Set([...c.perCanale.map((x) => x.canale), ...p.perCanale.map((x) => x.canale)])].sort().map((can) => {
         const a = c.perCanale.find((x) => x.canale === can), b = p.perCanale.find((x) => x.canale === can);
-        return [can, a?.prenotazioni ?? 0, a?.lordo ?? 0, b?.prenotazioni ?? 0, b?.lordo ?? 0] as (string | number | null)[];
+        return [can, a?.prenotazioni ?? 0, a?.lordo ?? 0, a?.netto ?? 0, b?.prenotazioni ?? 0, b?.lordo ?? 0, b?.netto ?? 0] as (string | number | null)[];
       }) },
-    { nome: 'Per regime fiscale', intestazioni: ['Regime', 'Prenotazioni', 'Incasso lordo', 'Tassa di soggiorno', `Prenotazioni ${p.anno}`, `Incasso lordo ${p.anno}`],
+    { nome: 'Per regime fiscale', intestazioni: ['Regime', 'Prenotazioni', 'Incasso lordo', 'Netto', 'Tassa di soggiorno', `Prenotazioni ${p.anno}`, `Incasso lordo ${p.anno}`, `Netto ${p.anno}`],
       righe: [...new Set([...c.perRegime.map((x) => x.regime), ...p.perRegime.map((x) => x.regime)])].sort().map((reg) => {
         const a = c.perRegime.find((x) => x.regime === reg), b = p.perRegime.find((x) => x.regime === reg);
-        return [reg, a?.prenotazioni ?? 0, a?.lordo ?? 0, a?.tassa ?? 0, b?.prenotazioni ?? 0, b?.lordo ?? 0] as (string | number | null)[];
+        return [reg, a?.prenotazioni ?? 0, a?.lordo ?? 0, a?.netto ?? 0, a?.tassa ?? 0, b?.prenotazioni ?? 0, b?.lordo ?? 0, b?.netto ?? 0] as (string | number | null)[];
       }) },
     { nome: 'Tassa per alloggio', intestazioni: ['Alloggio', ...NOMI_MESI, 'Totale'],
       righe: c.tassaPerAlloggio.map((x) => [x.alloggio, ...x.mesi, x.totale] as (string | number | null)[]),
       note: c.tassaPerAlloggio.length === 0 ? ['Nessuna tassa di soggiorno riscossa: gli alloggi non hanno un importo impostato.'] : undefined },
     { nome: 'Confronto', intestazioni: ['Voce', String(c.anno), String(p.anno), 'Differenza', 'Variazione %'],
       righe: [
-        ['Prenotazioni', conf.prenotazioni], ['Incasso lordo', conf.lordo], ['Tassa di soggiorno', conf.tassa], ['Notti occupate', conf.nottiOccupate], ['Occupazione %', conf.occupazione],
+        ['Prenotazioni', conf.prenotazioni], ['Incasso lordo', conf.lordo], ['Netto', conf.netto], ['Tassa di soggiorno', conf.tassa], ['Notti occupate', conf.nottiOccupate], ['Occupazione %', conf.occupazione],
       ].map(([voce, d]) => { const x = d as ReturnType<typeof confrontoAnni>['lordo']; return [voce as string, x.corrente, x.precedente, x.differenza, x.percentuale]; }) },
   ];
 }

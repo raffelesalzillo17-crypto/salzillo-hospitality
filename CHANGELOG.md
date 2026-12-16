@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16
+
+- Prenotazioni: il totale in fondo alla lista (e nell'Excel/CSV) non somma più cancellate e no-show.
+- Prenotazione cancellata: pulsante «Elimina» (solo Titolare), con cestino di 30 giorni. Si rifiuta se ci sono pagamenti, documenti o schedine inviate.
+- Resoconto annuale: accanto al lordo c'è il netto (mesi, confronto, canali, regime, Excel).
+
 ## 2026-12-10
 
 - Calendario sul telefono: i nomi degli alloggi restano fermi e interi quando si scorre, le barre sono centrate nella loro riga, «Oggi» lascia il giorno subito a destra dei nomi.

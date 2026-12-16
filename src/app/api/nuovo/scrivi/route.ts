@@ -27,7 +27,7 @@ export const dynamic = 'force-dynamic';
 // all'operatore: è un annullamento di stato (con conferma e nel registro), non un'eliminazione del record.
 const SOLO_TITOLARE = new Set(['converti-regola-in-fase',
   'invita-collaboratore', 'link-accesso', 'imposta-permesso', 'attiva-utente', 'elimina-persona',
-  'elimina-ospite', 'elimina-proprietario', 'elimina-immobile', 'elimina-alloggio', 'elimina-preventivo', 'elimina-pulizia',
+  'elimina-prenotazione', 'elimina-ospite', 'elimina-proprietario', 'elimina-immobile', 'elimina-alloggio', 'elimina-preventivo', 'elimina-pulizia',
   'cancella-evento', 'cancella-link-utile', 'cancella-prezzo',
   'crea-prezzo', 'crea-proprietario', 'aggiorna-proprietario', 'crea-immobile', 'aggiorna-immobile', 'crea-alloggio', 'aggiorna-alloggio',
   'crea-contratto-gestione', 'aggiorna-contratto-gestione',
@@ -47,7 +47,7 @@ const SOLO_TITOLARE = new Set(['converti-regola-in-fase',
 const NON_REGISTRARE = new Set(['converti-regola-in-fase', 'prepara-conferma', 'prepara-preventivo', 'anteprima-importi', 'proposte-conservazione', 'cerca-problemi-ospiti', 'anteprima-estratto', 'cerca-duplicati-scadenze', 'anteprima-no-tax']);
 
 // Dopo queste azioni le prenotazioni cambiano: i promemoria si riallineano (best-effort).
-const CAMBIANO_PRENOTAZIONI = new Set(['crea-prenotazione', 'aggiorna-prenotazione', 'cancella-prenotazione', 'accetta-preventivo', 'aggiungi-pagamento', 'applica-no-tax']);
+const CAMBIANO_PRENOTAZIONI = new Set(['crea-prenotazione', 'aggiorna-prenotazione', 'cancella-prenotazione', 'elimina-prenotazione', 'accetta-preventivo', 'aggiungi-pagamento', 'applica-no-tax']);
 
 export async function POST(req: NextRequest) {
   const check = await richiediSessione(req);
@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
       case 'crea-prenotazione': r = await M.creaPrenotazione({ ...(dati as Parameters<typeof M.creaPrenotazione>[0]), creataDa: sess.id }); break;
       case 'aggiorna-prenotazione': r = await M.aggiornaPrenotazione(id!, dati); break;
       case 'cancella-prenotazione': r = await M.cancellaPrenotazione(id!, !!dati.conPenale, dati.importoPenale as number | undefined); break;
+      case 'elimina-prenotazione': r = await M.eliminaPrenotazione(id!, sess.id); break;
       case 'crea-ospite': r = await M.creaOspite(dati as Parameters<typeof M.creaOspite>[0]); break;
       case 'aggiorna-ospite': r = await M.aggiornaOspite(id!, dati); break;
       case 'elimina-ospite': r = await M.eliminaOspite(id!, sess.id); break;

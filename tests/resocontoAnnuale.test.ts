@@ -24,7 +24,7 @@ describe('resoconto annuale', () => {
     const c = costruisciResoconto(2026, [r(), r({ checkin: '2026-04-01', checkout: '2026-04-02', canale: 'Airbnb', alloggio: 'B', lordo: 100, ospiti: 1 })], 2);
     expect(c.totali).toMatchObject({ prenotazioni: 2, lordo: 400, tassa: 14, nottiOccupate: 4 });
     expect(c.mesi[2]).toMatchObject({ prenotazioni: 1, lordo: 300, tassa: 12, nottiOccupate: 3 });
-    expect(c.perCanale).toEqual([{ canale: 'Airbnb', prenotazioni: 1, lordo: 100 }, { canale: 'Diretto', prenotazioni: 1, lordo: 300 }]);
+    expect(c.perCanale).toEqual([{ canale: 'Airbnb', prenotazioni: 1, lordo: 100, netto: 0 }, { canale: 'Diretto', prenotazioni: 1, lordo: 300, netto: 0 }]);
     expect(c.tassaPerAlloggio.find((x) => x.alloggio === 'A')).toMatchObject({ totale: 12 });
     expect(c.mesi[2].occupazione).toBe(Math.round((3 / (2 * 31)) * 1000) / 10);
   });
@@ -32,6 +32,12 @@ describe('resoconto annuale', () => {
     const c = costruisciResoconto(2026, [r({ checkin: '2025-12-30', checkout: '2026-01-03', lordo: 500 })], 1);
     expect(c.totali.lordo).toBe(0);
     expect(c.mesi[0].nottiOccupate).toBe(2);
+  });
+  it('netto: sommato per mese, anno e canale', () => {
+    const c = costruisciResoconto(2026, [r({ netto: 210.5 }), r({ checkin: '2026-04-01', checkout: '2026-04-02', lordo: 100, netto: 70.25 })], 1);
+    expect(c.mesi[2].netto).toBe(210.5);
+    expect(c.totali.netto).toBe(280.75);
+    expect(c.perCanale[0].netto).toBe(280.75);
   });
   it('confronto e fogli', () => {
     const a = costruisciResoconto(2026, [r({ lordo: 300 })], 1), b = costruisciResoconto(2025, [r({ checkin: '2025-03-10', checkout: '2025-03-13', lordo: 200 })], 1);
