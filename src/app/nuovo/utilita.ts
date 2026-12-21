@@ -20,7 +20,7 @@ export const CANALE_COLOR: Record<string, string> = {
 
 // La scheda 'documenti' mostra soprattutto i preventivi (più le richieste dal sito e i file
 // veri su Drive) — il nome in tab riflette quello che ci si trova davvero.
-export const TAB_LABEL: Partial<Record<string, string>> = { documenti: 'Preventivi', documentiospiti: 'Documenti ospiti', alloggiati: 'Alloggiati Web', link: 'Link utili', promemoria: 'Promemoria', persone: 'Persone' };
+export const TAB_LABEL: Partial<Record<string, string>> = { documenti: 'Preventivi', documentiospiti: 'Documenti ospiti', alloggiati: 'Alloggiati Web', link: 'Link utili', promemoria: 'Promemoria', persone: 'Persone', cruscotto: 'Cruscotto' };
 
 export function applicaTema(t: Tema) {
   const el = document.documentElement;
@@ -40,7 +40,7 @@ export async function api(azione: string, payload: Record<string, unknown> = {})
 
 /** Scarica come Excel o CSV una tabella già visibile (es. prenotazioni coi filtri attivi): la formatta il server, che non legge altro dal database. */
 /** Sezioni che hanno un indirizzo proprio: /nuovo/<sezione>. */
-export const TAB_URL = ['dashboard', 'calendario', 'prenotazioni', 'documenti', 'ospiti', 'documentiospiti', 'promemoria', 'alloggiati', 'adempimenti', 'rendiconti', 'spese', 'scadenze', 'immobili', 'persone', 'link', 'registro', 'guida'] as const;
+export const TAB_URL = ['dashboard', 'cruscotto', 'calendario', 'prenotazioni', 'documenti', 'ospiti', 'documentiospiti', 'promemoria', 'alloggiati', 'adempimenti', 'rendiconti', 'spese', 'scadenze', 'immobili', 'persone', 'link', 'registro', 'guida'] as const;
 
 /** Notti tra check-in e check-out (date ISO). */
 export const notti = (checkin: string, checkout: string) =>

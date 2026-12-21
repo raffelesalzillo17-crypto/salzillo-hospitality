@@ -15,6 +15,7 @@ import { Guida } from './componenti/guida';
 import { MenuLaterale } from './componenti/menu';
 import { Rendiconti } from './componenti/rendiconti';
 import { ResocontoAnnuale } from './componenti/resoconto';
+import { CruscottoProprietario } from './componenti/cruscotto';
 import { FormModale, PushToggle, StileToggle, TemaToggle } from './componenti/ui';
 import { SezioneRegistro } from './componenti/registro';
 import { SezioneOspiti } from './componenti/ospiti';
@@ -84,7 +85,7 @@ export default function Nuovo() {
   const [authChecked, setAuthChecked] = useState(false);
   const [dati, setDati] = useState<Dati | null>(null);
   const [errore, setErrore] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'calendario' | 'prenotazioni' | 'ospiti' | 'documenti' | 'immobili' | 'spese' | 'scadenze' | 'persone' | 'promemoria' | 'alloggiati' | 'rendiconti' | 'link' | 'guida' | 'registro' | 'adempimenti' | 'documentiospiti'>('dashboard');
+  const [tab, setTab] = useState<'dashboard' | 'cruscotto' | 'calendario' | 'prenotazioni' | 'ospiti' | 'documenti' | 'immobili' | 'spese' | 'scadenze' | 'persone' | 'promemoria' | 'alloggiati' | 'rendiconti' | 'link' | 'guida' | 'registro' | 'adempimenti' | 'documentiospiti'>('dashboard');
   const [prenSel, setPrenSel] = useState<Prenotazione | null>(null);
   const [prenSelAzione, setPrenSelAzione] = useState<'pagamento' | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -316,6 +317,7 @@ export default function Nuovo() {
           .filter((t) => t !== 'adempimenti' || sess.ruolo === 'Titolare')
           .filter((t) => t !== 'registro' || sess.ruolo === 'Titolare')
           .filter((t) => t !== 'persone' || sess.ruolo === 'Titolare')
+          .filter((t) => t !== 'cruscotto' || sess.ruolo === 'Titolare')
           .filter((t) => sess.ruolo !== 'Pulizie' || t === 'guida')
           .filter((t) => t !== 'promemoria' || !!dati.promemoria)
           .map((t) => (
@@ -328,7 +330,7 @@ export default function Nuovo() {
         aperto={drawerAperto} onChiudi={() => setDrawerAperto(false)} tab={tab} nome={sess.nome}
         visibili={TAB_URL.filter((t) => t !== 'alloggiati' || sess.ruolo === 'Titolare')
           .filter((t) => t !== 'documentiospiti' || sess.ruolo === 'Titolare' || (sess.ruolo === 'Collaboratore' && sess.vedeFinanziario))
-          .filter((t) => t !== 'adempimenti' && t !== 'registro' && t !== 'persone' || sess.ruolo === 'Titolare')
+          .filter((t) => t !== 'adempimenti' && t !== 'registro' && t !== 'persone' && t !== 'cruscotto' || sess.ruolo === 'Titolare')
           .filter((t) => sess.ruolo !== 'Pulizie' || t === 'guida')
           .filter((t) => t !== 'promemoria' || !!dati.promemoria)}
         etichetta={(t) => TAB_LABEL[t] ?? t[0].toUpperCase() + t.slice(1)}
@@ -403,6 +405,8 @@ export default function Nuovo() {
         {sess.ruolo !== 'Pulizie' && <RiepilogoDashboard dati={dati} oggi={oggi} ruoloTitolare={sess.ruolo === 'Titolare'} />}
         </>
       )}
+
+      {tab === 'cruscotto' && sess.ruolo === 'Titolare' && <CruscottoProprietario oggi={oggi} dati={dati} onVaiDashboard={() => setTab('dashboard')} />}
 
       {tab === 'promemoria' && dati.promemoria && <PromemoriaBox promemoria={dati.promemoria} alloggi={dati.alloggi} puoModificare={sess.puoModificare} ruoloTitolare={sess.ruolo === 'Titolare'} onCambiato={carica} />}
 
