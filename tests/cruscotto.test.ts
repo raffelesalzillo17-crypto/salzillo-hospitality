@@ -53,7 +53,7 @@ describe('cruscotto: KPI del periodo', () => {
   it('coincide con il Resoconto annuale sugli stessi dati (lordo, netto, notti, prenotazioni)', () => {
     const dati = [r(), r({ checkin: '2027-04-01', checkout: '2027-04-04', lordo: 150, netto: 120 }), r({ checkin: '2027-12-30', checkout: '2028-01-02', lordo: 90, netto: 70 })];
     const k = kpiPeriodo(dati, '2027-01-01', '2028-01-01', 5);
-    const res = costruisciResoconto(2027, dati.map((x) => ({ checkin: x.checkin, checkout: x.checkout, canale: x.canale, alloggio: x.alloggio, ospiti: 2, lordo: x.lordo, netto: x.netto, impostaImporto: 0, impostaMaxNotti: null })), 5);
+    const res = costruisciResoconto(2027, dati.map((x) => ({ checkin: x.checkin, checkout: x.checkout, canale: x.canale, alloggio: x.alloggio, ospiti: 2, lordo: x.lordo, netto: x.netto, pulizia: x.pulizia, impostaImporto: 0, impostaMaxNotti: null })), 5);
     expect(k.lordo).toBe(res.totali.lordo);
     expect(k.netto).toBe(res.totali.netto);
     expect(k.prenotazioni).toBe(res.totali.prenotazioni);
@@ -170,5 +170,26 @@ describe('cruscotto: semafori e assemblaggio', () => {
   });
   it('anno futuro: il mese predefinito è gennaio', () => {
     expect(costruisciCruscotto({ anno: 2027, oggi: '2026-12-21', righe: [], blocchi: [], alloggiAttivi: 5, spese: [] }).meseScelto).toBe(1);
+  });
+});
+
+describe('cruscotto: soggiorni a cavallo di due mesi (26/12/2026)', () => {
+  // 29/03 → 03/04: 5 notti, 3 a marzo e 2 ad aprile; lordo 500, netto 380 (pulizia 20 già tolta)
+  const cav = r({ checkin: '2027-03-29', checkout: '2027-04-03', lordo: 500, netto: 380, pulizia: 20 });
+  it('lordo e netto si dividono per notti, la pulizia va nel mese del check-out', () => {
+    const mar = kpiPeriodo([cav], '2027-03-01', '2027-04-01', 1), apr = kpiPeriodo([cav], '2027-04-01', '2027-05-01', 1);
+    expect(mar).toMatchObject({ lordo: 300, netto: 240, costoPulizie: 0, nottiVendute: 3, prenotazioni: 1 });
+    expect(apr).toMatchObject({ lordo: 200, netto: 140, costoPulizie: 20, nottiVendute: 2, prenotazioni: 0 });
+    expect(mar.lordo + apr.lordo).toBe(500);
+    expect(mar.netto + apr.netto).toBe(380);
+  });
+  it('prezzo medio = lordo del mese / notti del mese', () => {
+    expect(kpiPeriodo([cav], '2027-04-01', '2027-05-01', 1).prezzoMedio).toBe(100);
+  });
+  it('obiettivo: il netto incassato arriva fino a oggi, la pulizia solo dopo il check-out', () => {
+    const a = avanzamento(2027, '2027-03-31', [cav], 25000, 35000);
+    expect(a.consuntivato).toBe(240); // 3 notti su 5 di (380 + 20), meno nulla: pulizia ancora da fare
+    expect(a.acquisito).toBe(380);
+    expect(avanzamento(2027, '2027-04-10', [cav], 25000, 35000).consuntivato).toBe(380);
   });
 });

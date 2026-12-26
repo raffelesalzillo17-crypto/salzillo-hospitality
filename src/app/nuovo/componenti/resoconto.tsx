@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { eur } from '../utilita';
 import { NOMI_MESI, type Resoconto, type confrontoAnni } from '@/lib/resocontoAnnuale';
 
-// Resoconto annuale (punto 14): stesse definizioni di Dashboard e Rendiconti (prenotazioni attive per mese di check-in).
+// Resoconto annuale (punto 14): stesse definizioni di Dashboard e Rendiconti (prenotazioni attive; incassi divisi per notti nei soggiorni a cavallo, pulizia nel mese del check-out).
 type Dati = { corrente: Resoconto; precedente: Resoconto; confronto: ReturnType<typeof confrontoAnni> };
 
 const pct = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : ''}${x.toLocaleString('it-IT')}%`);
@@ -41,7 +41,7 @@ export function ResocontoAnnuale({ oggi }: { oggi: string }) {
         </span>
       </div>
       <p className="sub" style={{ marginTop: -4 }}>
-        Prenotazioni attive, assegnate al mese del check-in (come Dashboard e Rendiconti: i totali coincidono); delle cancellate con penale entra la penale. Occupazione = notti occupate / (alloggi attivi × giorni);
+        Prenotazioni attive: i soggiorni a cavallo di due mesi dividono gli incassi in proporzione alle notti e portano la pulizia nel mese del check-out; numero di prenotazioni e tassa di soggiorno restano nel mese del check-in (come Dashboard e Rendiconti: i totali coincidono); delle cancellate con penale entra la penale. Occupazione = notti occupate / (alloggi attivi × giorni);
         per il confronto si usa lo stesso numero di alloggi attivi di oggi.
         Netto = lordo meno commissioni, cedolare, pulizia e gestione; le spese non sono tolte.
       </p>

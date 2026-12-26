@@ -28,10 +28,23 @@ describe('resoconto annuale', () => {
     expect(c.tassaPerAlloggio.find((x) => x.alloggio === 'A')).toMatchObject({ totale: 12 });
     expect(c.mesi[2].occupazione).toBe(Math.round((3 / (2 * 31)) * 1000) / 10);
   });
-  it('una prenotazione con check-in l\'anno prima conta solo nelle notti, non nell\'incasso', () => {
-    const c = costruisciResoconto(2026, [r({ checkin: '2025-12-30', checkout: '2026-01-03', lordo: 500 })], 1);
-    expect(c.totali.lordo).toBe(0);
+  it('una prenotazione con check-in l\'anno prima porta la quota delle notti di gennaio (26/12/2026: proporzionale alle notti)', () => {
+    // 30/12 → 03/01: 4 notti, 2 nel 2025 e 2 nel 2026; la pulizia (20) è del check-out, cioè del 2026
+    const c = costruisciResoconto(2026, [r({ checkin: '2025-12-30', checkout: '2026-01-03', lordo: 500, commissione: 100, pulizia: 20, netto: 380 })], 1);
+    expect(c.totali.lordo).toBe(250);
     expect(c.mesi[0].nottiOccupate).toBe(2);
+    expect(c.mesi[0].prenotazioni).toBe(0); // il numero di prenotazioni resta nel mese del check-in
+    expect(c.trattenute).toMatchObject({ commissione: 50, pulizia: 20 });
+    expect(c.totali.netto).toBe(180); // metà di (380 + 20) = 200, meno la pulizia 20
+  });
+  it('soggiorno a cavallo tra due mesi: incassi divisi per notti, pulizia nel mese del check-out, somma = totale', () => {
+    // 29/03 → 03/04: 5 notti, 3 a marzo e 2 ad aprile
+    const c = costruisciResoconto(2026, [r({ checkin: '2026-03-29', checkout: '2026-04-03', lordo: 500, commissione: 75, cedolare: 90, pulizia: 20, netto: 315 })], 1);
+    expect(c.mesi[2]).toMatchObject({ prenotazioni: 1, lordo: 300, netto: 201, nottiOccupate: 3 });
+    expect(c.mesi[3]).toMatchObject({ prenotazioni: 0, lordo: 200, netto: 114, nottiOccupate: 2 });
+    expect(c.totali).toMatchObject({ lordo: 500, netto: 315 });
+    expect(c.trattenute).toMatchObject({ commissione: 75, cedolare: 90, pulizia: 20 });
+    expect(c.perCanale[0]).toMatchObject({ prenotazioni: 1, lordo: 500, netto: 315 });
   });
   it('netto: sommato per mese, anno e canale', () => {
     const c = costruisciResoconto(2026, [r({ netto: 210.5 }), r({ checkin: '2026-04-01', checkout: '2026-04-02', lordo: 100, netto: 70.25 })], 1);

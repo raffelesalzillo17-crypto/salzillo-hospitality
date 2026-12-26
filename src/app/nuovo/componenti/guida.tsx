@@ -74,7 +74,7 @@ const SEZIONI: Voce[] = [
   { titolo: '💶 Rendiconti e resoconto annuale', righe: [
     'Il rendiconto dice quanto spetta a ogni proprietario nel mese, con confronto e previsione. C\'è il PDF pronto da mandare. "Tutti i proprietari" (solo Titolare) somma tutto.',
     'Sotto trovi il resoconto annuale: per ogni mese prenotazioni, incasso lordo, tassa di soggiorno, notti e occupazione; incassi per canale e per regime fiscale; tassa per alloggio; confronto con l\'anno prima. Si scarica in Excel (5 fogli) o CSV.',
-    'Prende i dati con le stesse regole della Dashboard (prenotazioni attive, per mese di check-in), quindi i numeri coincidono.',
+    'Prende i dati con le stesse regole della Dashboard (prenotazioni attive; incassi divisi per notti nei mesi a cavallo, pulizia nel mese del check-out), quindi i numeri coincidono.',
   ] },
   { titolo: '🧾 Spese', righe: [
     'I costi, con foto o PDF della ricevuta. Entrano nei Rendiconti e abbassano l\'utile.',

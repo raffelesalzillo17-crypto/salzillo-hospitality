@@ -2,14 +2,17 @@
  * Cruscotto del gestore 2027 (Fase 1, 21/12/2026) — nucleo PURO, senza database (si prova con i test).
  *
  * Non sostituisce nulla: legge le stesse prenotazioni del Resoconto annuale e usa le stesse definizioni
- * (prenotazioni ATTIVE assegnate al mese del check-in; delle cancellate con penale entra solo la penale,
- * in lordo e netto, ma non nelle notti; cancellate e no-show non portano né notti né incasso).
+ * (prenotazioni ATTIVE; un soggiorno a cavallo di due periodi divide lordo e netto in proporzione alle notti e porta
+ * la pulizia nel periodo del check-out, vedi competenza.ts, 26/12/2026; numero di prenotazioni e cancellazioni restano nel
+ * periodo del check-in; delle cancellate con penale entra solo la penale, in lordo e netto, nel periodo del check-in,
+ * ma non nelle notti; cancellate e no-show non portano né notti né incasso).
  *
  * Ogni indicatore ha una scheda `INDICATORI` con formula, periodo, denominatore e trattamento di
  * cancellazioni, no-show e pagamenti parziali: la mostra l'interfaccia.
  */
 import { aggiungiGiorni, nottiTra } from './tempoRoma';
 import { STATO_PENALE, nonAttiva } from './statiPrenotazione';
+import { importiNelPeriodo, toccaIlPeriodo } from './competenza';
 
 // ── Obiettivi e soglie (Raffaele, 21/12/2026). Per cambiarli si modifica solo questo blocco. ──────────────
 export const OBIETTIVI: Record<number, { nettoBase: number; nettoStretch: number; nottiBase: number; alloggi: number }> = {
@@ -48,6 +51,13 @@ export function nottiSovrapposte(checkin: string, checkout: string, da: string, 
   return Math.max(0, nottiTra(x, y));
 }
 
+/** Quota di una prenotazione ATTIVA che spetta al periodo [da, a): lordo e netto per notti, pulizia nel periodo del check-out. */
+function quotaAttiva(r: RigaCruscotto, da: string, a: string) {
+  if (!toccaIlPeriodo(r, da, a)) return { lordo: 0, netto: 0, pulizia: 0 };
+  const q = importiNelPeriodo(r, { lordo: r.lordo, commissione: 0, cedolare: 0, feeGestione: 0, costoPulizia: r.pulizia, utile: r.netto, nettoProprietario: r.netto }, da, a);
+  return { lordo: q.lordo, netto: q.nettoProprietario, pulizia: q.costoPulizia };
+}
+
 export type KpiPeriodo = {
   da: string; a: string; giorni: number;
   prenotazioni: number; lordo: number; netto: number;
@@ -64,21 +74,23 @@ export function kpiPeriodo(righe: RigaCruscotto[], da: string, a: string, allogg
   const delPeriodo = righe.filter((r) => dentro(r.checkin, da, a));
   const soggiorni = delPeriodo.filter(attiva);
   const penali = delPeriodo.filter(conPenale);
-  const lordoSogg = soggiorni.reduce((s, r) => s + r.lordo, 0);
+  // Incassi: quota del periodo di ogni soggiorno attivo che lo tocca (anche con check-in prima), più le penali col check-in nel periodo.
+  const quote = righe.filter(attiva).map((r) => ({ r, q: quotaAttiva(r, da, a) }));
+  const lordoSogg = quote.reduce((s, x) => s + x.q.lordo, 0);
   const lordo = r2(lordoSogg + penali.reduce((s, r) => s + r.penale, 0));
-  const netto = r2(soggiorni.reduce((s, r) => s + r.netto, 0) + penali.reduce((s, r) => s + r.penale, 0));
+  const netto = r2(quote.reduce((s, x) => s + x.q.netto, 0) + penali.reduce((s, r) => s + r.penale, 0));
   const nottiVendute = righe.filter(attiva).reduce((s, r) => s + nottiSovrapposte(r.checkin, r.checkout, da, a), 0);
   const nottiBloccate = blocchi.reduce((s, b) => s + nottiSovrapposte(b.checkin, b.checkout, da, a), 0);
   const nottiDisponibili = Math.max(0, alloggiAttivi * giorni - nottiBloccate);
   const occupazione = nottiDisponibili ? nottiVendute / nottiDisponibili : 0;
-  // Prezzo medio: lordo dei soggiorni con check-in nel periodo / notti totali di quegli stessi soggiorni (numeratore e denominatore coerenti).
+  // Prezzo medio: lordo del periodo (quota per notti) / notti vendute nel periodo (numeratore e denominatore coerenti).
   const nottiSogg = soggiorni.reduce((s, r) => s + nottiTra(r.checkin, r.checkout), 0);
-  const prezzoMedio = nottiSogg ? lordoSogg / nottiSogg : 0;
+  const prezzoMedio = nottiVendute ? lordoSogg / nottiVendute : 0;
   const cancellazioni = delPeriodo.filter((r) => nonAttiva(r.stato) && !conPenale(r)).length + penali.length;
   const totPren = soggiorni.length + cancellazioni;
-  const costoPulizie = r2(soggiorni.reduce((s, r) => s + r.pulizia, 0));
+  const costoPulizie = r2(quote.reduce((s, x) => s + x.q.pulizia, 0));
   const perCanale = new Map<string, number>();
-  for (const r of soggiorni) perCanale.set(r.canale, (perCanale.get(r.canale) ?? 0) + r.lordo);
+  for (const x of quote) if (x.q.lordo) perCanale.set(x.r.canale, (perCanale.get(x.r.canale) ?? 0) + x.q.lordo);
   return {
     da, a, giorni, prenotazioni: soggiorni.length, lordo, netto, nottiVendute, nottiDisponibili,
     occupazione: r1(occupazione * 100), prezzoMedio: r2(prezzoMedio), revpar: r2(prezzoMedio * occupazione),
@@ -124,11 +136,12 @@ export function avanzamento(anno: number, oggi: string, righe: RigaCruscotto[], 
   const inizio = `${anno}-01-01`, fine = `${anno + 1}-01-01`;
   const giorniAnno = nottiTra(inizio, fine);
   const giorniTrascorsi = oggi < inizio ? 0 : oggi >= fine ? giorniAnno : nottiTra(inizio, oggi) + 1;
-  const nettoRiga = (r: RigaCruscotto) => (attiva(r) ? r.netto : conPenale(r) ? r.penale : 0);
-  const dellAnno = righe.filter((r) => dentro(r.checkin, inizio, fine));
+  // Netto per competenza (26/12/2026): quota per notti di ogni soggiorno, pulizia nel mese del check-out; la penale nel giorno del check-in.
+  const nettoNel = (da: string, a: string) => righe.reduce((s, r) => s + (attiva(r) ? quotaAttiva(r, da, a).netto : conPenale(r) && dentro(r.checkin, da, a) ? r.penale : 0), 0);
+  const fineOggi = aggiungiGiorni(oggi, 1) < fine ? aggiungiGiorni(oggi, 1) : fine; // fino a oggi compreso
   const speseAnno = spese.filter((x) => dentro(x.data, inizio, fine));
-  const acquisito = r2(dellAnno.reduce((s, r) => s + nettoRiga(r), 0) - speseAnno.reduce((s, x) => s + x.importo, 0));
-  const consuntivato = r2(dellAnno.filter((r) => r.checkin <= oggi).reduce((s, r) => s + nettoRiga(r), 0) - speseAnno.filter((x) => x.data <= oggi).reduce((s, x) => s + x.importo, 0));
+  const acquisito = r2(nettoNel(inizio, fine) - speseAnno.reduce((s, x) => s + x.importo, 0));
+  const consuntivato = r2((oggi < inizio ? 0 : nettoNel(inizio, fineOggi)) - speseAnno.filter((x) => x.data <= oggi).reduce((s, x) => s + x.importo, 0));
   const proRata = r2((base * giorniTrascorsi) / giorniAnno);
   return {
     anno, base, stretch, consuntivato, acquisito, proRata, scostamento: r2(consuntivato - proRata),
@@ -197,16 +210,16 @@ export function costruisciCruscotto(i: {
 /** Scheda di ogni indicatore: la mostra l'interfaccia ("Come si calcola"). */
 export const INDICATORI: { nome: string; formula: string; periodo: string; denominatore: string; eccezioni: string }[] = [
   { nome: 'Netto dopo le spese (obiettivo)', formula: 'Netto del proprietario (lordo − commissioni − cedolare − pulizia − gestione, come nel Resoconto annuale) meno le spese registrate nella sezione Spese. Gli indicatori di mese e anno mostrano il netto prima delle spese, come il Resoconto.',
-    periodo: 'Prenotazioni con check-in nell\'anno. «Incassato» = check-in già avvenuto; «già prenotato» = anche i futuri.', denominatore: 'Obiettivo base 25.000 € e stretch 35.000 €; la quota pro-rata cresce di 1/365 al giorno.',
+    periodo: 'Competenza: le notti di ogni soggiorno contano nel mese in cui si dorme (netto diviso in proporzione alle notti), la pulizia nel mese del check-out. «Incassato» = fino a oggi; «già prenotato» = anche il futuro.', denominatore: 'Obiettivo base 25.000 € e stretch 35.000 €; la quota pro-rata cresce di 1/365 al giorno.',
     eccezioni: 'Cancellate e no-show: fuori. Cancellata con penale: entra solo la penale. Pagamenti parziali: contano per competenza (importo della prenotazione), non per cassa; i saldi da incassare sono nel riquadro «Cosa manca».' },
   { nome: 'Occupazione', formula: 'Notti vendute / notti disponibili.', periodo: 'Notti che cadono nel periodo (anche se il check-in è nel mese prima).',
     denominatore: 'Notti disponibili = alloggi attivi × giorni − notti chiuse a mano nel calendario. Gli alloggi attivi sono quelli di oggi, per tutto il periodo.',
     eccezioni: 'Cancellate, no-show e penali: nessuna notte.' },
-  { nome: 'Prezzo medio a notte', formula: 'Lordo dei soggiorni / notti di quei soggiorni.', periodo: 'Soggiorni con check-in nel periodo.', denominatore: 'Notti dei soggiorni (non quelle disponibili).', eccezioni: 'Le penali sono escluse dal prezzo medio.' },
+  { nome: 'Prezzo medio a notte', formula: 'Lordo del periodo / notti vendute nel periodo.', periodo: 'Quota del lordo e notti che cadono nel periodo.', denominatore: 'Notti vendute (non quelle disponibili).', eccezioni: 'Le penali sono escluse dal prezzo medio.' },
   { nome: 'RevPAR', formula: 'Prezzo medio × occupazione = lordo per notte disponibile.', periodo: 'Come occupazione.', denominatore: 'Notti disponibili.', eccezioni: 'Come prezzo medio e occupazione.' },
   { nome: 'Soggiorno medio', formula: 'Notti dei soggiorni / numero di soggiorni.', periodo: 'Check-in nel periodo.', denominatore: 'Numero di soggiorni.', eccezioni: 'Esclusi cancellate, no-show e penali.' },
   { nome: 'Cancellazioni', formula: 'Prenotazioni cancellate, con penale o no-show / (soggiorni + cancellate).', periodo: 'Check-in nel periodo.', denominatore: 'Tutte le prenotazioni del periodo.', eccezioni: 'Le cancellate con penale contano come cancellazioni (e la penale come incasso).' },
-  { nome: 'Costo pulizie e netto per notte disponibile', formula: 'Somma del costo pulizia dei soggiorni; netto / notti disponibili.', periodo: 'Check-in nel periodo.', denominatore: 'Notti disponibili.', eccezioni: 'Cancellate e no-show: nessun costo di pulizia.' },
+  { nome: 'Costo pulizie e netto per notte disponibile', formula: 'Somma del costo pulizia dei soggiorni; netto / notti disponibili.', periodo: 'Pulizia nel periodo del check-out; netto per competenza (quota per notti).', denominatore: 'Notti disponibili.', eccezioni: 'Cancellate e no-show: nessun costo di pulizia.' },
   { nome: 'Pickup 7/30/60/90 giorni', formula: 'Prenotazioni attive entrate nel sistema negli ultimi N giorni (oggi compreso) il cui soggiorno non è ancora finito: numero, notti totali, lordo.', periodo: 'Ultimi N giorni.', denominatore: '—',
     eccezioni: 'Vale la data di inserimento nel gestionale: per prenotazioni importate dai calendari può essere il giorno dell\'importazione, non quello in cui l\'ospite ha prenotato.' },
   { nome: 'Occupazione prossimi 30/60/90 giorni', formula: 'Notti già prenotate da oggi / notti disponibili da oggi.', periodo: 'Da oggi per N giorni.', denominatore: 'Alloggi attivi × N − notti chiuse a mano.', eccezioni: 'Come occupazione.' },

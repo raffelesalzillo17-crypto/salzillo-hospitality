@@ -116,7 +116,7 @@ export async function pdfResoconto(c: Resoconto, p: Resoconto, oggi = new Date()
   titolo('Mese per mese', 290);
   tabella(['Mese', ...INTESTA], c.mesi.map((m, i) => [NOMI_MESI[i], String(m.prenotazioni), String(m.nottiOccupate), euro(m.lordo), euro(m.netto)]),
     ['Totale', String(t.prenotazioni), String(t.nottiOccupate), euro(t.lordo), euro(t.netto)]);
-  paragrafo('I soldi di un soggiorno sono contati nel mese in cui arriva l\'ospite; le notti nel mese in cui sono dormite.');
+  paragrafo('I soldi di un soggiorno a cavallo di due mesi sono divisi in proporzione alle notti dormite in ciascun mese; le spese di pulizia sono nel mese della partenza.');
 
   if (c.perCanale.length) {
     titolo('Da dove arrivano le prenotazioni', 40 + c.perCanale.length * 17);

@@ -57,7 +57,8 @@ export async function riepilogoDashboard(anno: number, mese: number, proprietari
     const nAll = attivi.find((a) => a.immobile === i.id)?.n ?? 0;
     const soggiorni = rend.righe.filter((r) => !r.penale);
     const lordoSoggiorni = soggiorni.reduce((s, r) => s + Number(r.lordo), 0);
-    const nottiPren = soggiorni.reduce((s, r) => s + Math.max(1, Math.round((Date.parse(r.checkout) - Date.parse(r.checkin)) / 864e5)), 0);
+    // Prezzo medio: lordo del mese (quota proporzionale alle notti) / notti che cadono nel mese, così i due numeri sono coerenti.
+    const nottiPren = soggiorni.reduce((s, r) => s + r.nottiMese, 0);
     righe.push({
       immobileId: i.id, immobile: i.nome, proprietario: i.prop, alloggiAttivi: nAll, prenotazioni: t.numPrenotazioni,
       lordo: r2(t.lordo), commissioni: r2(t.commissione), cedolare: r2(t.cedolare), pulizia: r2(t.costoPulizia), nettoProprietario: r2(t.nettoProprietario),

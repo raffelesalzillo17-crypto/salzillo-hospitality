@@ -20,6 +20,7 @@ import {
   richiestePubbliche, blocchiCalendario, linkUtili,
 } from './schema';
 import { STATO_PENALE, importiPenale } from '../statiPrenotazione';
+import { importiNelPeriodo, nottiNelPeriodo, nottiTotali, periodoMese, toccaIlPeriodo } from '../competenza';
 
 // Il Tulipano e Stanza Rosa condividono lo stabile di Via Clanio 60 — vanno viste vicine
 // nel calendario invece che separate dall'ordine alfabetico (che mette Rosa per ultima).
@@ -492,37 +493,55 @@ export async function leggiPulizieDb() {
 
 // ── Riepiloghi (dashboard / rendiconti) ────────────────────────────────────
 
-/** Sintesi sintetica di un mese (n° prenotazioni, lordo, netto proprietario) — per i confronti. */
+/** Sintesi sintetica di un mese (n° prenotazioni, lordo, netto proprietario) — per i confronti.
+ *  Stesse regole del rendiconto: i soggiorni a cavallo di due mesi si dividono in proporzione alle notti,
+ *  la pulizia sta nel mese del check-out, la penale nel mese del check-in (26/12/2026). */
 async function sintesiRendiconto(
   db: ReturnType<typeof getDb>, proprietarioId: string | null, anno: number, mese: number,
   ambito: { immobileId?: string; alloggioId?: string } | undefined, stati: string[],
 ) {
   const [daISO, aISO] = estremiMese(anno, mese);
+  const [pDa, pA] = periodoMese(anno, mese);
   const conds = [
-    gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO),
+    lte(prenotazioni.checkin, aISO), gte(prenotazioni.checkout, daISO),
     inArray(prenotazioni.stato, [...stati, STATO_PENALE] as never[]),
   ];
   if (proprietarioId) conds.push(eq(immobili.proprietario_id, proprietarioId));
   if (ambito?.immobileId) conds.push(eq(immobili.id, ambito.immobileId));
   if (ambito?.alloggioId) conds.push(eq(alloggi.id, ambito.alloggioId));
-  const [row] = await db
+  const rows = await db
     .select({
-      n: sql<number>`(count(*) filter (where ${prenotazioni.stato} <> ${STATO_PENALE}))::int`.as('n'),
-      lordo: sql<number>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo}, 0) else ${prenotazioni.lordo} end), 0)`.as('lordo'),
-      nettoProprietario: sql<number>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo}, 0) else ${prenotazioni.netto_proprietario} end), 0)`.as('netto_proprietario'),
+      stato: prenotazioni.stato, penale: prenotazioni.penale_importo, checkin: prenotazioni.checkin, checkout: prenotazioni.checkout,
+      lordo: prenotazioni.lordo, commissione: prenotazioni.commissione, cedolare: prenotazioni.cedolare, pulizia: prenotazioni.costo_pulizia,
+      fee: prenotazioni.fee_gestione, utile: prenotazioni.utile, netto: prenotazioni.netto_proprietario,
     })
     .from(prenotazioni)
     .innerJoin(alloggi, eq(alloggi.id, prenotazioni.alloggio_id))
     .innerJoin(immobili, eq(immobili.id, alloggi.immobile_id))
     .where(and(...conds));
+  let n = 0, lordo = 0, netto = 0;
+  for (const r of rows) {
+    const checkinNelMese = r.checkin >= pDa && r.checkin < pA;
+    if (r.stato === STATO_PENALE) {
+      if (checkinNelMese) { const v = Number(r.penale ?? 0); lordo += v; netto += v; }
+      continue;
+    }
+    if (!toccaIlPeriodo(r, pDa, pA)) continue;
+    if (checkinNelMese) n++;
+    const q = importiNelPeriodo(r, {
+      lordo: Number(r.lordo), commissione: Number(r.commissione), cedolare: Number(r.cedolare), feeGestione: Number(r.fee),
+      costoPulizia: Number(r.pulizia), utile: Number(r.utile), nettoProprietario: Number(r.netto),
+    }, pDa, pA);
+    lordo += q.lordo; netto += q.nettoProprietario;
+  }
   return {
-    prenotazioni: Number(row?.n ?? 0),
-    lordo: Math.round(Number(row?.lordo ?? 0) * 100) / 100,
-    nettoProprietario: Math.round(Number(row?.nettoProprietario ?? 0) * 100) / 100,
+    prenotazioni: n,
+    lordo: Math.round(lordo * 100) / 100,
+    nettoProprietario: Math.round(netto * 100) / 100,
   };
 }
 
-/** Rendiconto di un proprietario per un mese: le prenotazioni con check-in in quel mese,
+/** Rendiconto di un proprietario per un mese: i soggiorni che toccano quel mese (quota per notti, pulizia nel mese del check-out, dal 26/12/2026),
  *  la cascata economica per ciascuna, i totali, i confronti (mese scorso, stesso mese anno
  *  scorso) e la previsione per il mese successivo. Base per il PDF e la pagina proprietario.
  *  `ambito` opzionale: limita a un singolo immobile o a un singolo alloggio del proprietario.
@@ -535,6 +554,7 @@ export async function rendicontoProprietarioDb(
 ) {
   const db = getDb();
   const [daISO, aISO] = estremiMese(anno, mese);
+  const [pDa, pA] = periodoMese(anno, mese);
   let nomeProprietario = 'Tutti i proprietari';
   if (proprietarioId) {
     const [prop] = await db.select().from(proprietari).where(eq(proprietari.id, proprietarioId));
@@ -555,8 +575,9 @@ export async function rendicontoProprietarioDb(
     if (im) { ambitoEtichetta = im.nome; speseImmobileId = ambito.immobileId; }
   }
 
+  // Soggiorni che toccano il mese (notti dentro, o check-out dentro per la pulizia); le penali solo col check-in nel mese.
   const righeConds = [
-    gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO),
+    lte(prenotazioni.checkin, aISO), gte(prenotazioni.checkout, daISO),
     inArray(prenotazioni.stato, ['Attiva', STATO_PENALE]),
   ];
   if (proprietarioId) righeConds.push(eq(immobili.proprietario_id, proprietarioId));
@@ -582,14 +603,28 @@ export async function rendicontoProprietarioDb(
     .innerJoin(ospiti, eq(ospiti.id, prenotazioni.ospite_id))
     .where(and(...righeConds))
     .orderBy(prenotazioni.checkin);
-  // La riga con penale porta solo la penale; una penale senza importo non compare.
-  const righe = trovate.filter((r) => r.stato !== STATO_PENALE || Number(r.penaleImporto) > 0).map((r) => {
-    if (r.stato !== STATO_PENALE) return { ...r, penale: false };
-    const i = importiPenale(r.penaleImporto);
-    return {
-      ...r, penale: true,
-      lordo: String(i.lordo), commissione: '0', cedolare: '0', costoPulizia: '0', feeGestione: '0', utile: String(i.utile), nettoProprietario: String(i.nettoProprietario),
-    };
+  // La riga con penale porta solo la penale (nel mese del check-in); una penale senza importo non compare.
+  // Un soggiorno a cavallo di due mesi porta la quota del mese in proporzione alle notti; la pulizia sta nel mese del check-out (26/12/2026).
+  const righe = trovate.flatMap((r) => {
+    const checkinNelMese = r.checkin >= pDa && r.checkin < pA;
+    if (r.stato === STATO_PENALE) {
+      if (!checkinNelMese || !(Number(r.penaleImporto) > 0)) return [];
+      const i = importiPenale(r.penaleImporto);
+      return [{
+        ...r, penale: true, checkinNelMese, nottiMese: 0, nottiTotali: 0,
+        lordo: String(i.lordo), commissione: '0', cedolare: '0', costoPulizia: '0', feeGestione: '0', utile: String(i.utile), nettoProprietario: String(i.nettoProprietario),
+      }];
+    }
+    if (!toccaIlPeriodo(r, pDa, pA)) return [];
+    const q = importiNelPeriodo(r, {
+      lordo: Number(r.lordo), commissione: Number(r.commissione), cedolare: Number(r.cedolare), feeGestione: Number(r.feeGestione),
+      costoPulizia: Number(r.costoPulizia), utile: Number(r.utile), nettoProprietario: Number(r.nettoProprietario),
+    }, pDa, pA);
+    return [{
+      ...r, penale: false, checkinNelMese, nottiMese: nottiNelPeriodo(r, pDa, pA), nottiTotali: nottiTotali(r),
+      lordo: String(q.lordo), commissione: String(q.commissione), cedolare: String(q.cedolare), costoPulizia: String(q.costoPulizia),
+      feeGestione: String(q.feeGestione), utile: String(q.utile), nettoProprietario: String(q.nettoProprietario),
+    }];
   });
 
   const speseConds = [gte(spese.data, daISO), lte(spese.data, aISO)];
@@ -606,6 +641,7 @@ export async function rendicontoProprietarioDb(
   const nottiDi = (ci: string, co: string) => Math.max(1, Math.round((Date.parse(co) - Date.parse(ci)) / 864e5));
   const impostaDi = (r: typeof righe[number]) => {
     if (r.penale) return 0;
+    if (!r.checkinNelMese) return 0; // la tassa di soggiorno resta nel mese del check-in (26/12/2026)
     if (r.regime === 'No Tax') return 0; // regime No Tax: esente da ogni imposta, tassa di soggiorno compresa (23/11/2026)
     const imp = Number(r.impostaSoggiornoImporto);
     if (!imp) return 0;
@@ -645,9 +681,9 @@ export async function rendicontoProprietarioDb(
       tipo: ambito?.alloggioId ? 'alloggio' : ambito?.immobileId ? 'immobile' : 'tutto',
       immobileId: ambito?.immobileId ?? null, alloggioId: ambito?.alloggioId ?? null,
     },
-    righe: righe.map((r) => ({ ...r, ospite: `${r.ospiteNome} ${r.ospiteCognome}`.trim() + (r.penale ? ' (penale)' : ''), impostaSoggiorno: impostaDi(r) })),
+    righe: righe.map((r) => ({ ...r, ospite: `${r.ospiteNome} ${r.ospiteCognome}`.trim() + (r.penale ? ' (penale)' : r.nottiMese < r.nottiTotali ? (r.nottiMese === 0 ? ' (solo pulizia)' : ` (${r.nottiMese} di ${r.nottiTotali} notti)`) : ''), impostaSoggiorno: impostaDi(r) })),
     spese: speseRighe,
-    totali: { ...t, totSpese, nettoFinale, numPrenotazioni: righe.filter((r) => !r.penale).length },
+    totali: { ...t, totSpese, nettoFinale, numPrenotazioni: righe.filter((r) => !r.penale && r.checkinNelMese).length },
     confronti: {
       meseScorso: { anno: annoMesePrec, mese: mesePrec, ...meseScorso },
       annoScorso: { anno: anno - 1, mese, ...annoScorso },
@@ -712,23 +748,42 @@ export async function cosaMancaDb(oggiISO: string) {
   return { schedineDaInviare, scadenzeVicine, pulizieDaFare, pagamentiInSospeso: senzaPagamento };
 }
 
-/** Totali economici del mese (1-12) per immobile — base per la dashboard e i rendiconti. */
+/** Totali economici del mese (1-12) per immobile — base per la dashboard e i rendiconti.
+ *  Stesse regole del rendiconto (26/12/2026): quota delle notti del mese, pulizia nel mese del check-out, penale nel mese del check-in. */
 export async function riepilogoMeseDb(anno: number, mese: number) {
   const db = getDb();
   const [daISO, aISO] = estremiMese(anno, mese);
-  return db
+  const [pDa, pA] = periodoMese(anno, mese);
+  const rows = await db
     .select({
-      immobile: immobili.nome,
-      proprietario: proprietari.nome,
-      prenotazioni: sql<number>`(count(*) filter (where ${prenotazioni.stato} <> ${STATO_PENALE}))::int`.as('prenotazioni'),
-      lordo: sql<string>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo},0) else ${prenotazioni.lordo} end),0)`.as('lordo'),
-      utile: sql<string>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo},0) else ${prenotazioni.utile} end),0)`.as('utile'),
-      nettoProprietario: sql<string>`coalesce(sum(case when ${prenotazioni.stato} = ${STATO_PENALE} then coalesce(${prenotazioni.penale_importo},0) else ${prenotazioni.netto_proprietario} end),0)`.as('netto_proprietario'),
+      immobile: immobili.nome, proprietario: proprietari.nome, stato: prenotazioni.stato, penale: prenotazioni.penale_importo,
+      checkin: prenotazioni.checkin, checkout: prenotazioni.checkout,
+      lordo: prenotazioni.lordo, commissione: prenotazioni.commissione, cedolare: prenotazioni.cedolare, pulizia: prenotazioni.costo_pulizia,
+      fee: prenotazioni.fee_gestione, utile: prenotazioni.utile, netto: prenotazioni.netto_proprietario,
     })
     .from(prenotazioni)
     .innerJoin(alloggi, eq(alloggi.id, prenotazioni.alloggio_id))
     .innerJoin(immobili, eq(immobili.id, alloggi.immobile_id))
     .innerJoin(proprietari, eq(proprietari.id, immobili.proprietario_id))
-    .where(and(gte(prenotazioni.checkin, daISO), lte(prenotazioni.checkin, aISO), inArray(prenotazioni.stato, ['Attiva', STATO_PENALE])))
-    .groupBy(immobili.nome, proprietari.nome);
+    .where(and(lte(prenotazioni.checkin, aISO), gte(prenotazioni.checkout, daISO), inArray(prenotazioni.stato, ['Attiva', STATO_PENALE])));
+  const per = new Map<string, { immobile: string; proprietario: string; prenotazioni: number; lordo: number; utile: number; nettoProprietario: number }>();
+  for (const r of rows) {
+    const chiave = r.proprietario + '|' + r.immobile;
+    const x = per.get(chiave) ?? { immobile: r.immobile, proprietario: r.proprietario, prenotazioni: 0, lordo: 0, utile: 0, nettoProprietario: 0 };
+    const checkinNelMese = r.checkin >= pDa && r.checkin < pA;
+    if (r.stato === STATO_PENALE) {
+      if (checkinNelMese) { const v = Number(r.penale ?? 0); x.lordo += v; x.utile += v; x.nettoProprietario += v; per.set(chiave, x); }
+      continue;
+    }
+    if (!toccaIlPeriodo(r, pDa, pA)) continue;
+    if (checkinNelMese) x.prenotazioni++;
+    const q = importiNelPeriodo(r, {
+      lordo: Number(r.lordo), commissione: Number(r.commissione), cedolare: Number(r.cedolare), feeGestione: Number(r.fee),
+      costoPulizia: Number(r.pulizia), utile: Number(r.utile), nettoProprietario: Number(r.netto),
+    }, pDa, pA);
+    x.lordo += q.lordo; x.utile += q.utile; x.nettoProprietario += q.nettoProprietario;
+    per.set(chiave, x);
+  }
+  const r2 = (n: number) => String(Math.round(n * 100) / 100);
+  return [...per.values()].map((x) => ({ immobile: x.immobile, proprietario: x.proprietario, prenotazioni: x.prenotazioni, lordo: r2(x.lordo), utile: r2(x.utile), nettoProprietario: r2(x.nettoProprietario) }));
 }

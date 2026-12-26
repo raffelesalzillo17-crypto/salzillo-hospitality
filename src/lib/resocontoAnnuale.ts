@@ -2,7 +2,9 @@
  * Resoconto annuale (punto 14, 23/11/2026) — nucleo PURO, senza database (si prova con i test).
  *
  * Stesse definizioni della Dashboard e dei Rendiconti, così i totali coincidono:
- *  - contano le prenotazioni ATTIVE, assegnate al mese del check-in (incasso lordo, tassa di soggiorno, canale);
+ *  - contano le prenotazioni ATTIVE; un soggiorno a cavallo di due mesi (o due anni) divide lordo, commissioni, cedolare e gestione
+ *    in proporzione alle notti di ciascun mese, e la pulizia sta tutta nel mese del check-out (26/12/2026, vedi competenza.ts);
+ *    il numero di prenotazioni, la tassa di soggiorno e la penale delle cancellate restano nel mese del check-in;
  *  - la tassa di soggiorno di una prenotazione = notti (almeno 1, con il massimo dell'alloggio) × ospiti × importo a persona a notte;
  *  - le notti occupate di un mese sono le notti della prenotazione che cadono in quel mese (anche se il check-in è nel mese prima);
  *  - occupazione = notti occupate / (alloggi attivi × giorni del periodo).
@@ -35,6 +37,8 @@ export type Resoconto = {
   tassaPerAlloggio: { alloggio: string; mesi: number[]; totale: number }[];
 };
 
+import { importiNelPeriodo, periodoMese, toccaIlPeriodo } from './competenza';
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const giorniDelMese = (anno: number, mese: number) => new Date(Date.UTC(anno, mese, 0)).getUTCDate();
 const giorni = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
@@ -63,21 +67,43 @@ export function costruisciResoconto(anno: number, righe: RigaResoconto[], allogg
   const perCanale = new Map<string, { prenotazioni: number; lordo: number; netto: number }>();
   const tassaAll = new Map<string, number[]>();
   const perRegime = new Map<string, { prenotazioni: number; lordo: number; netto: number; tassa: number }>();
+  const trattenute = { commissione: 0, cedolare: 0, pulizia: 0, gestione: 0 };
+  const immobiliAnno = new Set<string>();
   for (let m = 1; m <= 12; m++) {
-    const delMese = righe.filter((r) => r.checkin.startsWith(`${anno}-${String(m).padStart(2, '0')}`));
+    const [pDa, pA] = periodoMese(anno, m);
+    const delMese = righe.filter((r) => r.checkin >= pDa && r.checkin < pA);
     const notti = soggiorni(righe).reduce((s, r) => s + nottiNelMese(r, anno, m), 0);
     const tassa = r2(soggiorni(delMese).reduce((s, r) => s + tassaPrenotazione(r), 0));
-    const lordo = r2(delMese.reduce((s, r) => s + r.lordo, 0));
-    const netto = r2(delMese.reduce((s, r) => s + (r.netto ?? 0), 0));
+    let lordo = 0, netto = 0;
+    for (const r of righe) {
+      // quota del mese: la penale sta nel mese del check-in, un soggiorno porta la parte delle sue notti (e la pulizia se parte in quel mese)
+      let q = { lordo: 0, netto: 0, commissione: 0, cedolare: 0, pulizia: 0, gestione: 0 };
+      if (r.penale) {
+        if (!(r.checkin >= pDa && r.checkin < pA)) continue;
+        q = { lordo: r.lordo, netto: r.netto ?? 0, commissione: 0, cedolare: 0, pulizia: 0, gestione: 0 };
+      } else {
+        if (!toccaIlPeriodo(r, pDa, pA)) continue;
+        const i = importiNelPeriodo(r, { lordo: r.lordo, commissione: r.commissione ?? 0, cedolare: r.cedolare ?? 0, feeGestione: r.gestione ?? 0, costoPulizia: r.pulizia ?? 0, utile: 0, nettoProprietario: r.netto ?? 0 }, pDa, pA);
+        q = { lordo: i.lordo, netto: i.nettoProprietario, commissione: i.commissione, cedolare: i.cedolare, pulizia: i.costoPulizia, gestione: i.feeGestione };
+      }
+      lordo += q.lordo; netto += q.netto;
+      trattenute.commissione += q.commissione; trattenute.cedolare += q.cedolare; trattenute.pulizia += q.pulizia; trattenute.gestione += q.gestione;
+      if (r.immobile) immobiliAnno.add(r.immobile);
+      const c = perCanale.get(r.canale) ?? { prenotazioni: 0, lordo: 0, netto: 0 };
+      c.lordo = r2(c.lordo + q.lordo); c.netto = r2(c.netto + q.netto); perCanale.set(r.canale, c);
+      const reg = perRegime.get(r.regime ?? 'Ordinario') ?? { prenotazioni: 0, lordo: 0, netto: 0, tassa: 0 };
+      reg.lordo = r2(reg.lordo + q.lordo); reg.netto = r2(reg.netto + q.netto); perRegime.set(r.regime ?? 'Ordinario', reg);
+    }
+    lordo = r2(lordo); netto = r2(netto);
     mesi.push({
       mese: m, prenotazioni: soggiorni(delMese).length, lordo, netto, tassa, nottiOccupate: notti,
       occupazione: alloggiAttivi ? Math.round((notti / (alloggiAttivi * giorniDelMese(anno, m))) * 1000) / 10 : 0,
     });
     for (const r of delMese) {
       const c = perCanale.get(r.canale) ?? { prenotazioni: 0, lordo: 0, netto: 0 };
-      if (!r.penale) c.prenotazioni++; c.lordo = r2(c.lordo + r.lordo); c.netto = r2(c.netto + (r.netto ?? 0)); perCanale.set(r.canale, c);
+      if (!r.penale) c.prenotazioni++; perCanale.set(r.canale, c);
       const reg = perRegime.get(r.regime ?? 'Ordinario') ?? { prenotazioni: 0, lordo: 0, netto: 0, tassa: 0 };
-      if (!r.penale) reg.prenotazioni++; reg.lordo = r2(reg.lordo + r.lordo); reg.netto = r2(reg.netto + (r.netto ?? 0)); reg.tassa = r2(reg.tassa + (r.penale ? 0 : tassaPrenotazione(r))); perRegime.set(r.regime ?? 'Ordinario', reg);
+      if (!r.penale) reg.prenotazioni++; reg.tassa = r2(reg.tassa + (r.penale ? 0 : tassaPrenotazione(r))); perRegime.set(r.regime ?? 'Ordinario', reg);
       const t = r.penale ? 0 : tassaPrenotazione(r);
       if (t) {
         const v = tassaAll.get(r.alloggio) ?? Array(12).fill(0);
@@ -87,12 +113,10 @@ export function costruisciResoconto(anno: number, righe: RigaResoconto[], allogg
   }
   const nottiTot = mesi.reduce((s, x) => s + x.nottiOccupate, 0);
   const giorniAnno = mesi.reduce((s, x, i) => s + giorniDelMese(anno, i + 1), 0);
-  const dellAnno = righe.filter((r) => r.checkin.startsWith(`${anno}-`));
-  const somma = (k: 'commissione' | 'cedolare' | 'pulizia' | 'gestione') => r2(dellAnno.reduce((s, r) => s + (r[k] ?? 0), 0));
   return {
     anno, alloggiAttivi, mesi,
-    immobili: [...new Set(dellAnno.flatMap((r) => (r.immobile ? [r.immobile] : [])))].sort(),
-    trattenute: { commissione: somma('commissione'), cedolare: somma('cedolare'), pulizia: somma('pulizia'), gestione: somma('gestione') },
+    immobili: [...immobiliAnno].sort(),
+    trattenute: { commissione: r2(trattenute.commissione), cedolare: r2(trattenute.cedolare), pulizia: r2(trattenute.pulizia), gestione: r2(trattenute.gestione) },
     totali: {
       prenotazioni: mesi.reduce((s, x) => s + x.prenotazioni, 0), lordo: r2(mesi.reduce((s, x) => s + x.lordo, 0)), netto: r2(mesi.reduce((s, x) => s + x.netto, 0)), tassa: r2(mesi.reduce((s, x) => s + x.tassa, 0)),
       nottiOccupate: nottiTot, occupazione: alloggiAttivi ? Math.round((nottiTot / (alloggiAttivi * giorniAnno)) * 1000) / 10 : 0,
@@ -123,7 +147,7 @@ type FoglioDati = { nome: string; intestazioni: string[]; righe: (string | numbe
 /** I fogli del resoconto (Excel o CSV): mesi, canali, tassa per alloggio e confronto con l'anno prima. */
 export function fogliResoconto(c: Resoconto, p: Resoconto): FoglioDati[] {
   const conf = confrontoAnni(c, p);
-  const nota = [`Criteri: prenotazioni attive, assegnate al mese del check-in; delle cancellate con penale entra la penale in lordo e netto. Occupazione = notti occupate / (alloggi attivi × giorni). Alloggi attivi oggi: ${c.alloggiAttivi} (lo stesso numero è usato per ${p.anno}).`];
+  const nota = [`Criteri: prenotazioni attive; un soggiorno a cavallo di due mesi divide gli incassi in proporzione alle notti e porta la pulizia nel mese del check-out; numero di prenotazioni e tassa di soggiorno restano nel mese del check-in; delle cancellate con penale entra la penale in lordo e netto. Occupazione = notti occupate / (alloggi attivi × giorni). Alloggi attivi oggi: ${c.alloggiAttivi} (lo stesso numero è usato per ${p.anno}).`];
   return [
     {
       nome: 'Mesi', intestazioni: ['Mese', 'Prenotazioni', 'Incasso lordo', 'Netto', 'Tassa di soggiorno', 'Notti occupate', 'Occupazione %', `Incasso lordo ${p.anno}`, `Netto ${p.anno}`, `Occupazione % ${p.anno}`],

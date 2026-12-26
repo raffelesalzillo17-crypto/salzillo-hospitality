@@ -6,7 +6,7 @@ import { CANALE_COLOR, MQ_TELEFONO, dataIt, eur, notti, nottiTesto } from '../ut
 
 // ── Dashboard (punto 7 delle richieste, 23/11/2026) ───────────────────────────────────────
 // Riepilogo di tutti gli immobili con indicatori etichettati, e "Cosa manca" diviso in blocchi.
-// Gli importi sono quelli dei Rendiconti dello stesso mese (prenotazioni con check-in nel mese).
+// Gli importi sono quelli dei Rendiconti dello stesso mese (competenza per notti: un soggiorno a cavallo di due mesi si divide in proporzione alle notti, la pulizia sta nel mese del check-out).
 
 type Riga = { immobileId: string; immobile: string; proprietario: string; alloggiAttivi: number; prenotazioni: number; lordo: number; commissioni: number; cedolare: number; pulizia: number; nettoProprietario: number; spese: number; nettoDopoSpese: number; tassaRiscossa: number; nottiOccupate: number; occupazione: number; nottiPrenotazioni: number; prezzoMedioNotte: number };
 type Riepilogo = { anno: number; mese: number; immobili: Riga[]; totali: Omit<Riga, 'immobileId' | 'immobile' | 'proprietario'> };
@@ -73,7 +73,7 @@ export function RiepilogoDashboard({ dati, oggi, ruoloTitolare }: { dati: Dati; 
         <>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0 10px' }}>
             {fin && <>
-              <Tessera etichetta="Incasso lordo" valore={eur(t.lordo)} nota={`${t.prenotazioni} prenotazioni con check-in nel mese`} />
+              <Tessera etichetta="Incasso lordo" valore={eur(t.lordo)} nota={`${t.prenotazioni} prenotazioni con check-in nel mese; i soggiorni a cavallo portano la quota delle notti del mese`} />
               <Tessera etichetta="Commissioni Airbnb/Booking" valore={eur(t.commissioni)} nota="trattenute da Airbnb e Booking" colore="#E5484D" />
               <Tessera etichetta="Netto al proprietario" valore={eur(t.nettoProprietario)} nota="lordo meno commissioni, cedolare, pulizie e fee" colore="#1FAA6E" />
               <Tessera etichetta="Spese" valore={eur(t.spese)} nota="registrate nel mese sugli immobili" />
@@ -81,7 +81,7 @@ export function RiepilogoDashboard({ dati, oggi, ruoloTitolare }: { dati: Dati; 
               <Tessera etichetta="Tassa di soggiorno riscossa" valore={eur(t.tassaRiscossa)} nota="calcolata dalle prenotazioni (non è un incasso tuo)" />
             </>}
             <Tessera etichetta="Occupazione" valore={pct(t.occupazione)} nota={`${t.nottiOccupate} notti occupate su ${t.alloggiAttivi} alloggi attivi × giorni del mese`} />
-            {fin && <Tessera etichetta="Prezzo medio a notte" valore={eur(t.prezzoMedioNotte)} nota="incasso lordo ÷ notti delle prenotazioni del mese" />}
+            {fin && <Tessera etichetta="Prezzo medio a notte" valore={eur(t.prezzoMedioNotte)} nota="incasso lordo del mese ÷ notti che cadono nel mese" />}
           </div>
           <div className="tablescroll">
             <table className="tbl full" style={{ minWidth: 560 }}>
@@ -99,7 +99,7 @@ export function RiepilogoDashboard({ dati, oggi, ruoloTitolare }: { dati: Dati; 
               </tbody>
             </table>
           </div>
-          <small className="sub">Gli importi sono gli stessi dei Rendiconti dello stesso mese (prenotazioni attive con check-in nel mese, tutti i canali).</small>
+          <small className="sub">Gli importi sono gli stessi dei Rendiconti dello stesso mese (prenotazioni attive, tutti i canali: incassi divisi per notti nei soggiorni a cavallo di due mesi, pulizia nel mese del check-out).</small>
         </>
       )}
       </details>
